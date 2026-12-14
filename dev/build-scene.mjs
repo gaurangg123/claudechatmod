@@ -4823,6 +4823,7 @@ export type Reaction = keyof typeof REACTIONS
 writeFileSync(join(root, 'hooks', 'scene.ts'), ts)
 if (process.argv.includes('--preview')) {
   const dir = process.argv[process.argv.indexOf('--preview') + 1] ?? root
+  mkdirSync(dir, { recursive: true })
   for (const [name, s] of Object.entries(out)) {
     writeFileSync(join(dir, `preview-${name}-wide.svg`), s.wide)
     writeFileSync(join(dir, `preview-${name}-tall.svg`), s.tall)
@@ -4850,6 +4851,7 @@ figcaption{padding:10px 12px;font-size:13px;color:#b8b0d8}figcaption b{color:#ff
 if (process.argv.includes('--wallpaper')) {
   // A still scene for a terminal's background image (Windows Terminal and the like).
   const dir = process.argv[process.argv.indexOf('--wallpaper') + 1] ?? root
+  mkdirSync(dir, { recursive: true })
   const { W, H, body } = wide({ hud: false })
   writeFileSync(join(dir, 'terminal-wallpaper.svg'), wrap(W, H, body, false))
 }
