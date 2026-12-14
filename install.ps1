@@ -6,9 +6,10 @@
 # What it changes, and nothing else:
 #   1. Installs (or updates) the shell-party plugin for your Claude Code user.
 #   2. Sets "theme" in Claude Code's settings.json, keeping every other key.
-#   3. If Windows Terminal is installed, adds a "Shell Party" color scheme and a
-#      separate "Shell Party" profile with an animated background. Your other
-#      profiles are not touched. Set SHELL_PARTY_NO_TERMINAL=1 to skip this step.
+#   3. If Windows Terminal is installed, adds two color schemes and two
+#      separate profiles, "Shell Party" (dark) and "Shell Party Light", each with
+#      an animated background. Your other profiles are not touched. Set
+#      SHELL_PARTY_NO_TERMINAL=1 to skip this step.
 # Every file it edits is backed up once, next to the file, as *.before-shell-party.bak.
 param([switch]$Uninstall)
 
@@ -20,7 +21,6 @@ $Repo = 'gaurangg123/claudechatmod'
 $Raw = if ($env:SHELL_PARTY_RAW) { $env:SHELL_PARTY_RAW } else { "https://raw.githubusercontent.com/$Repo/main" }
 $Plugin = 'shell-party@claudechatmod'
 $Theme = 'custom:shell-party:shell-party'
-$ProfileGuid = '{5e11f0a7-7a27-4c8a-9b1f-5e11a9a27e01}'
 $DataDir = Join-Path $env:LOCALAPPDATA 'ShellParty'
 $Utf8 = New-Object Text.UTF8Encoding $false
 
@@ -53,40 +53,58 @@ function Get-TerminalSettings {
     ) | Where-Object { Test-Path -LiteralPath $_ }
 }
 
-$Scheme = [pscustomobject][ordered]@{
-    name = 'Shell Party'; background = '#050505'; foreground = '#ECE8F5'; cursorColor = '#FF2D95'; selectionBackground = '#5C1E70'
-    black = '#0B0714'; red = '#FF3D6E'; green = '#19F0AA'; yellow = '#FFD23F'; blue = '#2D7BFF'; purple = '#B14DFF'; cyan = '#00E5FF'; white = '#CFC8E0'
-    brightBlack = '#5B4A7A'; brightRed = '#FF6B9A'; brightGreen = '#7CFFD2'; brightYellow = '#FFE27A'; brightBlue = '#6FA3FF'; brightPurple = '#E100FF'; brightCyan = '#7DF3FF'; brightWhite = '#FFFFFF'
-}
+# The two Windows Terminal looks: a scheme, a background and a fixed profile id each.
+$Looks = @(
+    [pscustomobject]@{
+        Guid = '{5e11f0a7-7a27-4c8a-9b1f-5e11a9a27e01}'; Name = 'Shell Party'; Gif = 'wallpaper.gif'; Opacity = 0.3
+        Scheme = [pscustomobject][ordered]@{
+            name = 'Shell Party'; background = '#050505'; foreground = '#ECE8F5'; cursorColor = '#FF2D95'; selectionBackground = '#5C1E70'
+            black = '#0B0714'; red = '#FF3D6E'; green = '#19F0AA'; yellow = '#FFD23F'; blue = '#2D7BFF'; purple = '#B14DFF'; cyan = '#00E5FF'; white = '#CFC8E0'
+            brightBlack = '#5B4A7A'; brightRed = '#FF6B9A'; brightGreen = '#7CFFD2'; brightYellow = '#FFE27A'; brightBlue = '#6FA3FF'; brightPurple = '#E100FF'; brightCyan = '#7DF3FF'; brightWhite = '#FFFFFF'
+        }
+    },
+    [pscustomobject]@{
+        Guid = '{5e11f0a7-7a27-4c8a-9b1f-5e11a9a27e02}'; Name = 'Shell Party Light'; Gif = 'wallpaper-light.gif'; Opacity = 0.22
+        Scheme = [pscustomobject][ordered]@{
+            name = 'Shell Party Light'; background = '#FBF9FF'; foreground = '#1B1530'; cursorColor = '#C0187A'; selectionBackground = '#E6D8F8'
+            black = '#1B1530'; red = '#C4214A'; green = '#0F8A52'; yellow = '#A86A00'; blue = '#2A5AD8'; purple = '#8A2AC8'; cyan = '#0A7A9A'; white = '#D6CFE8'
+            brightBlack = '#655D80'; brightRed = '#E0446A'; brightGreen = '#1AA86A'; brightYellow = '#C8860A'; brightBlue = '#4A7AF0'; brightPurple = '#C0187A'; brightCyan = '#1A9AB8'; brightWhite = '#FFFFFF'
+        }
+    }
+)
 
-# Adds (or, with $remove, takes out) the Shell Party scheme and profile in one
+# Adds (or, with $remove, takes out) the Shell Party schemes and profiles in one
 # Windows Terminal settings file. Returns what it did.
-function Update-Terminal($file, $wallpaper, [switch]$remove) {
-    try { $wt = Read-Json $file } catch { return "skipped $file (it has comments or isn't plain JSON; see the README to add the profile by hand)" }
+function Update-Terminal($file, [switch]$remove) {
+    try { $wt = Read-Json $file } catch { return "skipped $file (it has comments or isn't plain JSON; see the README to add the profiles by hand)" }
     if ($null -eq $wt) { return "skipped $file (empty)" }
 
-    $schemes = @($wt.schemes | Where-Object { $_ -and $_.name -ne 'Shell Party' })
-    if (-not $remove) { $schemes += $Scheme }
+    $names = $Looks | ForEach-Object { $_.Scheme.name }
+    $guids = $Looks | ForEach-Object { $_.Guid }
+    $schemes = @($wt.schemes | Where-Object { $_ -and $names -notcontains $_.name })
+    if (-not $remove) { $schemes += ($Looks | ForEach-Object { $_.Scheme }) }
     Set-Prop $wt 'schemes' $schemes
 
     $isList = $wt.profiles -is [array]
     $current = if ($isList) { $wt.profiles } elseif ($wt.profiles) { $wt.profiles.list } else { @() }
-    $profiles = @($current | Where-Object { $_ -and $_.guid -ne $ProfileGuid })
+    $profiles = @($current | Where-Object { $_ -and $guids -notcontains $_.guid })
     if (-not $remove) {
         $shell = if (Get-Command pwsh.exe -ErrorAction SilentlyContinue) { 'pwsh.exe -NoLogo' } else { 'powershell.exe -NoLogo' }
-        $profiles += [pscustomobject][ordered]@{
-            guid = $ProfileGuid; name = 'Shell Party'; commandline = $shell; startingDirectory = '%USERPROFILE%'
-            colorScheme = 'Shell Party'; tabTitle = 'Shell Party'; hidden = $false
-            backgroundImage = $wallpaper; backgroundImageOpacity = 0.3
-            backgroundImageStretchMode = 'uniformToFill'; backgroundImageAlignment = 'center'
+        foreach ($look in $Looks) {
+            $profiles += [pscustomobject][ordered]@{
+                guid = $look.Guid; name = $look.Name; commandline = $shell; startingDirectory = '%USERPROFILE%'
+                colorScheme = $look.Scheme.name; tabTitle = $look.Name; hidden = $false
+                backgroundImage = (Join-Path $DataDir $look.Gif); backgroundImageOpacity = $look.Opacity
+                backgroundImageStretchMode = 'uniformToFill'; backgroundImageAlignment = 'center'
+            }
         }
     }
     if ($isList -or -not $wt.profiles) { Set-Prop $wt 'profiles' ([pscustomobject]@{ list = $profiles }) }
     else { Set-Prop $wt.profiles 'list' $profiles }
 
     Write-Json $file $wt
-    if ($remove) { return "removed the Shell Party profile from $file" }
-    return "added the Shell Party profile to $file"
+    if ($remove) { return "removed the Shell Party profiles from $file" }
+    return "added the Shell Party and Shell Party Light profiles to $file"
 }
 
 Write-Host ''
@@ -116,7 +134,7 @@ if ($Uninstall) {
             Say "Claude Code is back to $back."
         }
     } catch { Say "Could not update $Settings; pick another theme with /theme." Yellow }
-    foreach ($file in Get-TerminalSettings) { Say (Update-Terminal $file '' -remove) }
+    foreach ($file in Get-TerminalSettings) { Say (Update-Terminal $file -remove) }
     if (Test-Path -LiteralPath $DataDir) { Remove-Item -LiteralPath $DataDir -Recurse -Force -ErrorAction SilentlyContinue }
     Say 'Done. Shell Party is uninstalled.' Green
     Write-Host ''
@@ -162,7 +180,7 @@ try {
     Say "Could not update $Settings. Pick ""Shell Party"" in /theme instead." Yellow
 }
 
-# 3. Windows Terminal: a scheme and a profile with the animated background.
+# 3. Windows Terminal: schemes and profiles with the animated backgrounds.
 Say '[3/3] Setting up Windows Terminal...' Cyan
 $terminals = @(Get-TerminalSettings)
 if ($env:SHELL_PARTY_NO_TERMINAL) {
@@ -172,9 +190,10 @@ if ($env:SHELL_PARTY_NO_TERMINAL) {
 } else {
     try {
         New-Item -ItemType Directory -Force -Path $DataDir -ErrorAction Stop | Out-Null
-        $wallpaper = Join-Path $DataDir 'wallpaper.gif'
-        Invoke-WebRequest -UseBasicParsing -Uri "$Raw/terminal/wallpaper.gif" -OutFile $wallpaper -ErrorAction Stop
-        foreach ($file in $terminals) { Say (Update-Terminal $file $wallpaper) }
+        foreach ($look in $Looks) {
+            Invoke-WebRequest -UseBasicParsing -Uri "$Raw/terminal/$($look.Gif)" -OutFile (Join-Path $DataDir $look.Gif) -ErrorAction Stop
+        }
+        foreach ($file in $terminals) { Say (Update-Terminal $file) }
     } catch {
         Say "Could not set up Windows Terminal: $($_.Exception.Message)" Yellow
     }
@@ -183,6 +202,6 @@ if ($env:SHELL_PARTY_NO_TERMINAL) {
 Write-Host ''
 Say 'Done. Start a new Claude Code session to see it:' Green
 Say '  - Desktop app: animated scenes behind the chat. /party-shell mode light for bright scenes.'
-Say '  - Windows Terminal: open the "Shell Party" profile (the tab menu), then run claude.'
+Say '  - Windows Terminal: open "Shell Party" or "Shell Party Light" from the tab menu, then run claude.'
 Say '  - Any terminal: neon colors and a skyline above the prompt. Type /party-shell for settings.'
 Write-Host ''
