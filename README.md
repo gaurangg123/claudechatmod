@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="screenshots/banner.png" alt="Shell Party: 28 animated pixel-art scenes behind your Claude Code chat" width="100%">
+<img src="screenshots/banner.png" alt="Shell Party: 48 animated pixel-art scenes behind your Claude Code chat" width="100%">
 
 # Shell Party for Claude Code 🎉
 
 **Animated pixel-art worlds behind your chat, in dark and light mode. Fireworks when Claude finishes a big task.**
 
-[![CI](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml/badge.svg)](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml) [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-ff2d95?style=for-the-badge)](https://claude.com/claude-code) [![Scenes](https://img.shields.io/badge/scenes-28-00e5ff?style=for-the-badge)](#-scenes) [![Release](https://img.shields.io/badge/release-v1.3.0-3dff8a?style=for-the-badge)](https://github.com/gaurangg123/claudechatmod/releases) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-9b4dff?style=for-the-badge)](LICENSE) [![Install](https://img.shields.io/badge/install-one%20command-ffd23f?style=for-the-badge)](#-install-in-one-command)
+[![CI](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml/badge.svg)](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml) [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-ff2d95?style=for-the-badge)](https://claude.com/claude-code) [![Scenes](https://img.shields.io/badge/scenes-48-00e5ff?style=for-the-badge)](#-scenes) [![Release](https://img.shields.io/badge/release-v1.4.0-3dff8a?style=for-the-badge)](https://github.com/gaurangg123/claudechatmod/releases) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-9b4dff?style=for-the-badge)](LICENSE) [![Install](https://img.shields.io/badge/install-one%20command-ffd23f?style=for-the-badge)](#-install-in-one-command)
 
-[Install](#-install-in-one-command) • [Scenes](#-scenes) • [Commands](#-commands) • [Reactions](#-reactions) • [Where it works](#-where-it-works) • [Troubleshooting](#-troubleshooting) • [Make your own scene](#-make-your-own-scene)
+[Gallery](https://gaurangg123.github.io/claudechatmod/) • [Install](#-install-in-one-command) • [Scenes](#-scenes) • [Commands](#-commands) • [Reactions](#-reactions) • [Where it works](#-where-it-works) • [Troubleshooting](#-troubleshooting) • [Make your own scene](#-make-your-own-scene)
 
 </div>
 
@@ -18,16 +18,22 @@
 
 <img src="screenshots/demo.gif" alt="Shell Party demo: the chat over an animated neon city, then fireworks and a new scene" align="right" width="420">
 
-- **28 animated scenes** behind the conversation: festival stages, DJ booths, rock and metal
-  shows, a glowing grid world, neon cities, deserts, deep space, a night race, an AI lab, cats and
-  dogs, and a set of bright scenes for light mode. Lasers sweep, decks spin, cars drive, rain falls.
-- **Dark and light mode**: `/party-shell mode light` swaps to bright scenes with dark text and
-  frosted white glass; `/party-shell mode dark` brings the night back.
+- **48 animated scenes in 14 packs**: music, cities, winter, festivals, sport, space, nature,
+  developer jokes, cosy corners, pets and more. Lasers sweep, decks spin, snow falls, rain falls.
+- **Dark, light and auto mode**: bright scenes with dark text by day, night scenes with light text
+  after dark. `/party-shell mode auto` switches by the clock.
+- **Playlists and favorites**: play one pack (`/party-shell playlist winter`), or star the scenes
+  you love and play only those.
+- **Laptop friendly**: `/party-shell motion lite` keeps the big movement and drops the costly glow,
+  and the animation pauses by itself when you stop typing.
 - **A slideshow**: a new scene fades in every minute (or pick one and keep it).
-- **Reactions**: fireworks when Claude finishes a long task, a red alert when your tests fail.
+- **Reactions**: fireworks when Claude finishes a long task, a red alert when tests fail, a rocket
+  on `git push`, confetti when a pull request merges, a night-owl badge after midnight, and a
+  daily streak. An optional chiptune plays along.
 - **Neon text colors** that stay readable on every scene.
 - **A pixel skyline** above the prompt when you use Claude Code in a terminal, and an animated
-  **Windows Terminal profile** that the Windows installer sets up for you.
+  **Windows Terminal** profile (dark and light) that the installer sets up, plus iTerm2 profiles on
+  macOS.
 - **One `/party-shell` command** to change all of it.
 
 <br clear="right">
@@ -59,9 +65,10 @@ Run the same command again any time to update; it's safe to repeat.
    `claude plugin install shell-party --marketplace gaurangg123/claudechatmod`.
 3. Sets `"theme": "custom:shell-party:shell-party"` in your Claude Code `settings.json`, keeping
    every other setting.
-4. **Windows only:** if Windows Terminal is installed, adds a **Shell Party** color scheme and a
-   separate **Shell Party** profile with an animated background. Your other profiles aren't
-   touched. Set `SHELL_PARTY_NO_TERMINAL=1` before running it to skip this step.
+4. **Terminal profiles.** On Windows, if Windows Terminal is installed, adds **Shell Party** and
+   **Shell Party Light** profiles with animated backgrounds. On macOS, if iTerm2 is installed, adds
+   the same two as iTerm2 profiles with a wallpaper. Your other profiles aren't touched. Set
+   `SHELL_PARTY_NO_TERMINAL=1` before running it to skip this step.
 
 Every file it edits is backed up once, next to the file, as `*.before-shell-party.bak`. Nothing
 else on your computer changes. Read [install.ps1](install.ps1) or [install.sh](install.sh) before
@@ -84,10 +91,13 @@ Then pick the theme with `/theme` → **Shell Party**.
 
 ## 🎨 Scenes
 
+**[See every scene move in the gallery](https://gaurangg123.github.io/claudechatmod/).**
+
 A new scene fades in every minute. Dark mode (the default) rotates through the night scenes;
-`/party-shell mode light` rotates through the bright ones. Jump to any scene with
-`/party-shell scene <name>`, and the mode follows it. All of the art is original, drawn from code in
-[dev/build-scene.mjs](dev/build-scene.mjs).
+`/party-shell mode light` rotates through the bright ones, and `/party-shell mode auto` follows the
+clock. Narrow it to one pack with `/party-shell playlist <pack>`, or jump to any scene with
+`/party-shell scene <name>` (the mode follows it). `/party-shell scenes` lists them all. All of the
+art is original, drawn from code in [dev/build-scene.mjs](dev/build-scene.mjs).
 
 ### ☀️ Light mode
 
@@ -161,6 +171,70 @@ Blocklands Day and Dog Park (below) are light-mode scenes too.
 | ![Rooftop Cats](screenshots/rooftop-cats.png) | ![Dog Park](screenshots/dog-park.png) |
 | **Rooftop Cats** · `rooftop-cats`<br>Cats on the roofs under a big moon, one says MEOW | **Dog Park** · `dog-park`<br>Dogs chasing a ball, catching a frisbee, napping in the shade |
 
+
+### ❄️ Winter
+
+| | |
+| :---: | :---: |
+| ![Neon Snow](screenshots/neon-snow.png) | ![Cosy Cabin](screenshots/cosy-cabin.png) |
+| **Neon Snow** · `neon-snow`<br>A neon city under falling snow | **Cosy Cabin** · `cosy-cabin`<br>A log cabin in snowy pines, a snowman ☀️ |
+| ![Fairy Lights](screenshots/fairy-lights.png) | |
+| **Fairy Lights** · `fairy-lights`<br>A twinkling tree by a frosty window | |
+
+### 🪔 Festivals
+
+| | |
+| :---: | :---: |
+| ![Lamp Night](screenshots/lamp-night.png) | ![Lantern Street](screenshots/lantern-street.png) |
+| **Lamp Night** · `lamp-night`<br>Rooftops of lamps, a rangoli, sky lanterns | **Lantern Street** · `lantern-street`<br>Red lanterns swaying, a paper dragon dancing |
+| ![Haunted Hill](screenshots/haunted-hill.png) | |
+| **Haunted Hill** · `haunted-hill`<br>A spooky house, pumpkins, a little ghost | |
+
+### 🏏 More sport
+
+| | |
+| :---: | :---: |
+| ![Cricket Night](screenshots/cricket-night.png) | ![Football Final](screenshots/football-final.png) |
+| **Cricket Night** · `cricket-night`<br>A floodlit ground and a tense scoreboard | **Football Final** · `football-final`<br>A sunny cup final, flags waving ☀️ |
+
+### 🏙️ More cities
+
+| | |
+| :---: | :---: |
+| ![Monsoon City](screenshots/monsoon-city.png) | ![Tokyo Night](screenshots/tokyo-night.png) |
+| **Monsoon City** · `monsoon-city`<br>A rainy seafront curve of streetlights | **Tokyo Night** · `tokyo-night`<br>A scramble crossing and a lattice tower |
+| ![Rooftop Skyline](screenshots/rooftop-skyline.png) | |
+| **Rooftop Skyline** · `rooftop-skyline`<br>A water tower over the city at dusk | |
+
+### 🌌 Nature
+
+| | |
+| :---: | :---: |
+| ![Aurora](screenshots/aurora.png) | ![Coral Reef](screenshots/coral-reef.png) |
+| **Aurora** · `aurora`<br>Northern lights over peaks and a lake | **Coral Reef** · `coral-reef`<br>Sun rays, coral, fish and a turtle ☀️ |
+| ![Rainforest](screenshots/rainforest.png) | |
+| **Rainforest** · `rainforest`<br>Mist, a waterfall and parrots ☀️ | |
+
+### 🧑‍💻 Developer jokes
+
+| | |
+| :---: | :---: |
+| ![Container Port](screenshots/container-port.png) | ![Git Metro](screenshots/git-metro.png) |
+| **Container Port** · `container-port`<br>Cranes shipping containers ☀️ | **Git Metro** · `git-metro`<br>A metro map of branches and merges ☀️ |
+| ![Server Fire](screenshots/server-fire.png) | |
+| **Server Fire** · `server-fire`<br>One rack on fire; ALL SYSTEMS NOMINAL | |
+
+### ☕ Cosy
+
+| | |
+| :---: | :---: |
+| ![Night Library](screenshots/night-library.png) | ![Lo-fi Cafe](screenshots/lofi-cafe.png) |
+| **Night Library** · `night-library`<br>Tall shelves, a lamp, an arched window | **Lo-fi Cafe** · `lofi-cafe`<br>Rain on the window, a coffee steaming |
+| ![Rooftop Garden](screenshots/rooftop-garden.png) | |
+| **Rooftop Garden** · `rooftop-garden`<br>Planters, deck chairs, butterflies ☀️ | |
+
+☀️ marks a light-mode scene.
+
 <sub>The pictures of Neon Miami, Neon Rain, Night Ops and both Blocklands scenes are mockups of the
 desktop app; the others show the scene on its own. In the app, every scene moves.</sub>
 
@@ -172,14 +246,19 @@ Type these in any Claude Code chat:
 | --- | --- |
 | `/party-shell` | Show what's on and the list of commands |
 | `/party-shell next` | Show the next scene |
-| `/party-shell mode light` \| `dark` | Bright scenes with dark text, or night scenes with light text |
+| `/party-shell scenes` | List every scene by pack |
+| `/party-shell mode light` \| `dark` \| `auto` | Bright scenes with dark text, night scenes with light text, or by the clock (light 07:00 to 19:00) |
+| `/party-shell playlist <name>` | Play `all`, your `favorites`, or one pack (`music`, `winter`, `city`, ...) |
+| `/party-shell favorite` | Star or unstar the scene on show |
 | `/party-shell scene <name>` | Pick a scene, for example `/party-shell scene dog-park` |
 | `/party-shell slideshow on` \| `off` | Change scenes on a timer, or keep the current one |
 | `/party-shell every <minutes>` | How long each scene stays, 1 to 240 minutes |
-| `/party-shell motion on` \| `off` | Turn the animation on or off |
-| `/party-shell reactions on` \| `off` | Fireworks and test alerts on or off |
-| `/party-shell party` | Show the fireworks now |
-| `/party-shell alert` | Show the test alert now |
+| `/party-shell motion full` \| `lite` \| `off` | Everything moves; big movement only (lighter on laptops); or a still picture |
+| `/party-shell idle <minutes>` \| `off` | Pause the animation after that long without a prompt (default 5) |
+| `/party-shell reactions on` \| `off` | All reactions on or off |
+| `/party-shell sound on` \| `off` | A short chiptune with fireworks, rockets and confetti (off by default) |
+| `/party-shell party` \| `alert` \| `rocket` \| `confetti` \| `owl` | Show a reaction now |
+| `/party-shell streak` | Days in a row you've used Claude Code |
 | `/party-shell backdrop on` \| `off` | The scene behind the chat (desktop app) |
 | `/party-shell band on` \| `off` | The pixel skyline above the prompt (terminal) |
 
@@ -191,6 +270,12 @@ Your choices are remembered across sessions.
 | --- | --- |
 | Claude finishes a task that took **20 seconds or more** | 🎆 Fireworks over the scene for 7 seconds |
 | A test command fails (`npm test`, `pytest`, `jest`, `cargo test`, `go test` and similar) | 🚨 The edges glow red with **TESTS FAILED** for 9 seconds, or until a run passes |
+| A `git push` goes through | 🚀 A rocket lifts off: **PUSHED** |
+| A pull request merges (`gh pr merge`) | 🎉 Confetti rains down: **MERGED** |
+| Claude answers after midnight | 🦉 A **NIGHT OWL** badge, once a night |
+| You open Claude Code on a new day | 🔥 A note with your streak of days in a row |
+
+Sound plays in the desktop app and in macOS terminals; Windows and Linux terminals stay quiet.
 
 Turn them off with `/party-shell reactions off`.
 
@@ -199,7 +284,8 @@ Turn them off with `/party-shell reactions off`.
 | Where | What you get |
 | --- | --- |
 | **Claude desktop app** (Code tab) | ✅ Animated scenes, slideshow, reactions, neon text colors |
-| **Windows Terminal** | ✅ A Shell Party profile with an animated background, neon colors and the skyline |
+| **Windows Terminal** | ✅ Shell Party and Shell Party Light profiles with animated backgrounds |
+| **iTerm2** (macOS) | ✅ Shell Party and Shell Party Light profiles with a wallpaper (iTerm2 can't animate one) |
 | **Any terminal** (PowerShell, macOS Terminal, iTerm2, Linux) | ✅ Neon colors and the pixel skyline above the prompt |
 | **Cloud sessions** (claude.ai/code) | ⚠️ Only with the project settings below |
 | **Other AI tools** (Codex, Cursor…) | ❌ It's a Claude Code plugin, so it runs only in Claude Code |
@@ -226,9 +312,10 @@ project's `.claude/settings.json` and commit it:
 <details>
 <summary><b>Scrolling the chat feels slow or laggy</b></summary>
 
-The scene is animated, and scrolling over moving art is heavy for some laptops. Type
-`/party-shell motion off`: the scene stays but stops moving, and scrolling is smooth again.
-`/party-shell motion on` brings the animation back.
+The scene is animated, and scrolling over moving art is heavy for some laptops. Try
+`/party-shell motion lite` first: cars, rain and lasers still move, but the glow and twinkling
+lights (the costly part) stop. `/party-shell motion off` gives a still picture. The animation also
+pauses by itself after 5 minutes without a prompt (`/party-shell idle <minutes>` to change it).
 
 </details>
 
@@ -243,9 +330,10 @@ Bright scenes belong to light mode, which uses dark text. Type `/party-shell mod
 <details>
 <summary><b>Where's the animated background in my terminal?</b></summary>
 
-On Windows, open the **Shell Party** profile from Windows Terminal's tab menu (the installer adds
-it), then run `claude`. Other terminals (macOS Terminal, iTerm2, the old PowerShell console) can't
-play an animated background; they get the colors and the skyline above the prompt.
+On Windows, open **Shell Party** or **Shell Party Light** from Windows Terminal's tab menu (the
+installer adds them), then run `claude`. On macOS, pick them from iTerm2's **Profiles** menu; iTerm2
+shows a still wallpaper. Terminal.app and the old PowerShell console can't show a background; they
+get the colors and the skyline above the prompt.
 
 </details>
 
@@ -293,8 +381,9 @@ flowchart LR
 3. Run `node dev/build-scene.mjs --preview <folder>` and open the SVGs it saves in a browser.
 4. Run the tests: `claude plugin test .`
 
-Pull requests with new scenes are welcome. Please keep them
-original art, with no logos or characters from games, films or shows.
+Pull requests with new scenes are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has a scene
+template and the checklist. Please keep them original art, with no logos or characters from games,
+films or shows.
 
 <details>
 <summary><b>What's in this repository</b></summary>
@@ -307,13 +396,14 @@ hooks/
   scene.ts          the list of scenes (generated)
   scenes/           one generated module per scene
 themes/             Claude Code terminal colors
-terminal/           the animated Windows Terminal background
+terminal/           Windows Terminal backgrounds and iTerm2 wallpapers
+sounds/             the reactions' chiptune
 types/              the plugin's state types
 dev/                the scene builder (build-scene.mjs) and the tests
 screenshots/        the pictures and the demo in this README
 install.ps1         one-line installer for Windows
 install.sh          one-line installer for macOS and Linux
-.github/workflows/  CI on Windows, macOS and Linux, and tagged releases
+.github/workflows/  CI on Windows, macOS and Linux, tagged releases, the gallery site
 ```
 
 </details>
