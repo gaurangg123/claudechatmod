@@ -8,11 +8,26 @@
 
 [![CI](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml/badge.svg)](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml) [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-ff2d95?style=for-the-badge)](https://claude.com/claude-code) [![Scenes](https://img.shields.io/badge/scenes-48-00e5ff?style=for-the-badge)](#-scenes) [![Release](https://img.shields.io/badge/release-v1.4.0-3dff8a?style=for-the-badge)](https://github.com/gaurangg123/claudechatmod/releases) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-9b4dff?style=for-the-badge)](LICENSE) [![Install](https://img.shields.io/badge/install-one%20command-ffd23f?style=for-the-badge)](#-install-in-one-command)
 
-[Gallery](https://gaurangg123.github.io/claudechatmod/) • [Install](#-install-in-one-command) • [Scenes](#-scenes) • [Commands](#-commands) • [Reactions](#-reactions) • [Where it works](#-where-it-works) • [Troubleshooting](#-troubleshooting) • [Make your own scene](#-make-your-own-scene)
+[What's new](#-whats-new-in-14) • [Gallery](https://gaurangg123.github.io/claudechatmod/) • [Install](#-install-in-one-command) • [Scenes](#-scenes) • [Commands](#-commands) • [Reactions](#-reactions) • [Where it works](#-where-it-works) • [Troubleshooting](#-troubleshooting) • [Make your own scene](#-make-your-own-scene)
 
 </div>
 
 ---
+
+## 🆕 What's new in 1.4
+
+- **20 new scenes in 7 packs**: winter, festivals, sport, cities, nature, developer jokes and cosy
+  corners. That's 48 scenes in all.
+- **Smoother on laptops**: `/party-shell motion lite`, and the animation pauses by itself when you
+  stop typing.
+- **Auto mode, playlists and favorites**: light scenes by day and dark at night; play one pack or
+  just your stars.
+- **New reactions**: a rocket on `git push`, confetti on a merged pull request, a night-owl badge
+  and a daily streak, with an optional chiptune.
+- **More terminals**: a light Windows Terminal profile and iTerm2 profiles on macOS.
+
+Already installed? Run the install command again to update; it's safe to repeat.
+[Full release notes](https://github.com/gaurangg123/claudechatmod/releases/latest).
 
 ## ✨ What you get
 
