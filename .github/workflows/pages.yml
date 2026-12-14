@@ -2,6 +2,8 @@ name: Gallery
 
 # Builds every scene into a gallery page and publishes it with GitHub Pages.
 # One-time setup: Settings → Pages → Build and deployment → Source: GitHub Actions.
+# Until then the workflow builds the gallery, skips publishing and says why,
+# instead of failing on every push.
 on:
   push:
     branches: [main]
@@ -23,14 +25,28 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: node dev/build-scene.mjs --gallery "$RUNNER_TEMP/site"
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - name: Is GitHub Pages switched on?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then
+            echo "on=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "on=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Gallery not published::GitHub Pages is off for this repository. Turn it on in Settings > Pages > Source: GitHub Actions, then re-run this workflow."
+          fi
+      - if: steps.pages.outputs.on == 'true'
+        uses: actions/configure-pages@v6
+      - if: steps.pages.outputs.on == 'true'
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ${{ runner.temp }}/site
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - if: steps.pages.outputs.on == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v5
