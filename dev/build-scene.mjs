@@ -787,8 +787,27 @@ ${[0, 1, 2, 3, 4].map(i => `@keyframes g${i}{0%,${9 + 10 * i}%{opacity:.12}${10 
 @keyframes rl{0%,49%{opacity:1}50%,100%{opacity:0}}
 .rl1{animation:rl 6s steps(1,end) infinite}
 .rl2{animation:rl 6s steps(1,end) infinite -3s}
+@keyframes sn{from{transform:translateY(0)}to{transform:translateY(380px)}}
+.sn1{animation:sn 16s linear infinite}
+.sn2{animation:sn 23s linear infinite -9s}
+@keyframes rise{0%{transform:translateY(0);opacity:0}10%{opacity:1}90%{opacity:1}100%{transform:translateY(-140px);opacity:0}}
+.rise1{animation:rise 14s linear infinite}
+.rise2{animation:rise 18s linear infinite}
+@keyframes rk{0%{transform:translateY(0)}100%{transform:translateY(-400px)}}
+.rk{animation:rk 2.2s ease-in infinite}
+@keyframes cf{from{transform:translateY(0)}to{transform:translateY(400px)}}
+.cf1{animation:cf 3.2s linear infinite}
+.cf2{animation:cf 4.1s linear infinite -1.3s}
+.cf3{animation:cf 5s linear infinite -2.6s}
+.sn1,.sn2,.rise1,.rise2,.rk,.cf1,.cf2,.cf3{will-change:transform}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}.gl{opacity:0}}
 </style>`
+
+// Lite motion: transforms (cars, rain, snow, lasers) keep moving; every
+// opacity twinkle, blink, flicker and pulse stops. The renderer also drops the
+// glow filters, which are the costliest part to redraw.
+const LITE_RULES = '.tw1,.tw2,.tw3,.blink,.cur,.fl,.gl,.pu,.ey,.ra,.rb,.eq1,.eq2,.eq3,.eq4,.hb1,.hb2,.g0,.g1,.g2,.g3,.g4,.lt,.fw1,.fw2,.fw3{animation:none!important}.gl,.lt{opacity:0}'
+const STYLE_LITE = STYLE.replace('</style>', `${LITE_RULES}</style>`)
 
 function wrap(W, H, body, animated, extraDefs = '', scan = true) {
   return (
@@ -3704,6 +3723,859 @@ function exclusionZone(W, H) {
   return lightScene(W, H, [bg, far, mid, front], [hud])
 }
 
+// ---------------------------------------------------------------- scene packs (1.4)
+// Twenty more: winter, festivals, sport, cities, nature, developer jokes and
+// cosy corners. Original art; real places are drawn as generic moods.
+
+// Snow: flakes spread over twice the height, in two layers falling at different speeds.
+function snowfall(L, rand, W, H, n, color = '#ffffff') {
+  for (const cls of ['sn1', 'sn2']) {
+    const g = new Layer()
+    for (let i = 0; i < n / 2; i++) {
+      const s = rand() < 0.3 ? 1 : 0.6
+      g.px(fill(color, op1(0.5 + rand() * 0.45)), Math.floor(rand() * W * 2) / 2, -380 + rand() * (H + 380), s, s)
+    }
+    L.raw(`<g class="${cls}">${g.svg()}</g>`)
+  }
+}
+
+// A simple pine, optionally snow-capped.
+function pine(L, x, base, h, color, snow) {
+  L.px(fill('#4a3020'), x - 0.6, base - h * 0.2, 1.2, h * 0.2)
+  for (let r = 0; r < h * 0.85; r++) {
+    const w = 1 + ((r % (h * 0.3)) / (h * 0.3)) * 2 + (r / h) * 5
+    L.px(fill(snow && r % Math.ceil(h * 0.3) < 1.2 ? snow : color), x - w / 2, base - h + r, w, 1)
+  }
+}
+
+// Strings of little lamps that blink in turn, hung between points.
+function lightString(L, pts, sag, colors, step = 3) {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i]
+    const [x1, y1] = pts[i + 1]
+    const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / step))
+    L.raw(`<path d="M${num(x0)} ${num(y0)}Q${num((x0 + x1) / 2)} ${num((y0 + y1) / 2 + sag)} ${num(x1)} ${num(y1)}" stroke="#2a2030" stroke-width="0.35" fill="none"/>`)
+    for (let k = 1; k < n; k++) {
+      const t = k / n
+      const x = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * ((x0 + x1) / 2) + t * t * x1
+      const y = (1 - t) * (1 - t) * y0 + 2 * (1 - t) * t * ((y0 + y1) / 2 + sag) + t * t * y1
+      L.px(`${fill(colors[k % colors.length])} class="tw${1 + (k % 3)}"`, x - 0.5, y, 1, 1.2)
+    }
+  }
+}
+
+// A night city's silhouette with lit windows.
+function skyline(L, G, rand, W, base, minH, maxH, body, lights) {
+  for (let x = 0; x < W;) {
+    const w = 6 + Math.floor(rand() * 12)
+    const top = base - minH - Math.floor(rand() * (maxH - minH))
+    L.px(fill(body), x, top, w, base - top)
+    for (let wy = top + 2; wy < base - 2; wy += 3) for (let wx = x + 1.5; wx < x + w - 1.5; wx += 2.5) {
+      if (rand() < 0.28) G.px(fill(lights[Math.floor(rand() * lights.length)], op1(0.45 + rand() * 0.45)), wx, wy, 1, 1.2)
+    }
+    x += w + (rand() < 0.3 ? 1 : 0)
+  }
+}
+
+const darkScene = (W, H, below, above = [], defs = '') => ({
+  W, H, defs, body: svgOf(...below) + `<rect width="${W}" height="${H}" fill="url(#calm)"/>` + svgOf(...above),
+})
+
+// ---- Winter: Neon Snow, a city at night under falling snow
+function neonSnow(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 2101 : 2102)
+  const HY = Math.round(H * (isTall ? 0.8 : 0.76))
+  const bg = new Layer(), city = new Layer(), lit = new Layer('filter="url(#glow)"'), street = new Layer(), snow = new Layer()
+  bg.px(fill('#060818'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#060818'], [0.6, '#16204a'], [1, '#3a3a7a']])
+  skyline(city, lit, rand, W, HY, 18, isTall ? 70 : 60, '#0c1030', ['#ffd27a', '#ff6ab0', '#7fe8ff'])
+  for (let x = 0; x < W; x += 2) city.px(fill('#e8f0ff', 0.9), x, HY - 1, 2, 1)
+  street.px(fill('#d8e4f4'), 0, HY, W, H - HY)
+  street.px(fill('#b8c8e0'), 0, HY + (H - HY) * 0.45, W, (H - HY) * 0.3)
+  for (let x = 6; x < W; x += 30) {
+    street.px(fill('#2a2a40'), x, HY - 14, 0.8, 14)
+    lit.px(fill('#ffd27a'), x - 0.8, HY - 15.5, 2.4, 1.5)
+    bg.raw(`<circle cx="${x}" cy="${HY - 12}" r="10" fill="url(#lampGlow)"/>`)
+  }
+  moving(street, 'd1', (a, g) => car(a, g, isTall ? 40 : 90, HY + (H - HY) * 0.48, 0.7, '#ff6ab0', 1))
+  lightString(lit, [[0, HY - 40], [W * 0.33, HY - 46], [W * 0.66, HY - 40], [W, HY - 46]], 8, ['#ff3a6a', '#3aff8a', '#ffd23f', '#5ab0ff'])
+  snowfall(snow, rand, W, H, isTall ? 140 : 200)
+  return darkScene(W, H, [bg, city, lit, street], [snow], radial('lampGlow', '#ffd27a', 0.3))
+}
+
+// ---- Winter: Cosy Cabin, a snowy day in the pines
+function cosyCabin(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 2201 : 2202)
+  const HY = Math.round(H * (isTall ? 0.72 : 0.66))
+  const bg = new Layer(), hills = new Layer(), trees = new Layer(), cabin = new Layer(), snow = new Layer()
+  bg.px(fill('#b8d8f4'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#9ec8f0'], [1, '#e8f2fc']])
+  for (const [lift, amp, c] of [[22, 10, '#e4ecf6'], [8, 6, '#f4f8fc']]) {
+    const ph = rand() * 6
+    for (let x = 0; x < W; x += 2) {
+      const y = Math.round(HY - lift - amp * Math.sin(x * 0.03 + ph))
+      hills.px(fill(c), x, y, 2, H - y)
+    }
+  }
+  hills.px(fill('#ffffff'), 0, HY, W, H - HY)
+  for (let x = 4; x < W; x += 9 + rand() * 10) if (Math.abs(x - W * 0.55) > 40) pine(trees, x, HY + 2 + rand() * 6, 14 + rand() * 12, '#2a6a4a', '#ffffff')
+  const cx = Math.round(W * (isTall ? 0.5 : 0.55)) - 18
+  const cy = HY + 8
+  cabin.px(fill('#7a4a2a'), cx, cy - 18, 36, 18)
+  for (let y = cy - 17; y < cy; y += 3) cabin.px(fill('#5a3420'), cx, y, 36, 0.6)
+  for (let r = 0; r < 10; r++) cabin.px(fill(r < 3 ? '#ffffff' : '#8a2a2a'), cx - 3 + r * 0.4, cy - 28 + r, 42 - r * 0.8, 1)
+  cabin.px(fill('#ffffff'), cx - 3, cy - 29, 42, 1.5)
+  cabin.px(fill('#ffc861'), cx + 6, cy - 13, 7, 6)
+  cabin.px(fill('#ffc861'), cx + 23, cy - 13, 7, 6)
+  cabin.px(fill('#3a2010'), cx + 15, cy - 11, 5, 11)
+  cabin.px(fill('#6a6a70'), cx + 28, cy - 34, 4, 8)
+  for (const k of [1, 2, 3]) cabin.px(`${fill('#ffffff', 0.7)} class="up${k}"`, cx + 29 + (k % 2), cy - 37, 2, 2)
+  // a snowman
+  const sx = cx + 54
+  disc(cabin, sx, cy - 4, 5, fill('#ffffff'))
+  disc(cabin, sx, cy - 12, 3.5, fill('#ffffff'))
+  cabin.px(fill('#ff8a2a'), sx, cy - 12, 2.5, 0.8)
+  cabin.px(fill('#2a2a2a'), sx - 1.5, cy - 13.5, 0.8, 0.8)
+  cabin.px(fill('#2a2a2a'), sx + 0.7, cy - 13.5, 0.8, 0.8)
+  cabin.px(fill('#d83a3a'), sx - 3.5, cy - 9.5, 7, 1.2)
+  snowfall(snow, rand, W, H, isTall ? 80 : 120, '#ffffff')
+  return lightScene(W, H, [bg, hills, trees, cabin, snow])
+}
+
+// ---- Winter: Fairy Lights, a decorated tree by a frosty window
+function fairyLights(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 2301 : 2302)
+  const HY = Math.round(H * (isTall ? 0.82 : 0.78))
+  const bg = new Layer(), room = new Layer(), lit = new Layer('filter="url(#glow)"'), front = new Layer(), snow = new Layer()
+  bg.px(fill('#140a18'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#1a0e22'], [1, '#2a1628']])
+  // the window, snow outside
+  const wx = isTall ? 20 : 30, wy = isTall ? 40 : 16, ww = isTall ? 70 : 90, wh = isTall ? 70 : 64
+  room.px(fill('#16204a'), wx, wy, ww, wh)
+  disc(room, wx + ww - 16, wy + 14, 5, fill('#f4ecd0'))
+  const out = new Layer()
+  snowfall(out, rand, ww, wh, 40)
+  room.raw(`<svg x="${wx}" y="${wy}" width="${ww}" height="${wh}" overflow="hidden">${out.svg()}</svg>`)
+  for (const [x, y, w, h] of [[wx - 2, wy - 2, ww + 4, 2], [wx - 2, wy + wh, ww + 4, 3], [wx - 2, wy, 2, wh], [wx + ww, wy, 2, wh], [wx + ww / 2 - 1, wy, 2, wh], [wx, wy + wh / 2 - 1, ww, 2]]) room.px(fill('#5a3a2a'), x, y, w, h)
+  lightString(lit, [[wx - 4, wy - 4], [wx + ww / 2, wy - 2], [wx + ww + 4, wy - 4]], 6, ['#ffd23f', '#ff5a7a', '#5ab0ff', '#3aff8a'], 2.5)
+  // the tree
+  const tx = isTall ? W * 0.62 : W * 0.7
+  const th = isTall ? 90 : 96
+  for (let r = 0; r < th; r++) {
+    const w = 4 + (r / th) * (isTall ? 50 : 60) * (0.75 + 0.25 * Math.sin(r * 0.5))
+    room.px(fill(r % 6 < 3 ? '#1f6a3a' : '#2a7a44'), tx - w / 2, HY - th - 6 + r, w, 1)
+  }
+  room.px(fill('#5a3420'), tx - 3, HY - 6, 6, 6)
+  for (let k = 0; k < 40; k++) {
+    const r = rand() * th
+    const w = 4 + (r / th) * (isTall ? 50 : 60) * 0.8
+    lit.px(`${fill(['#ffd23f', '#ff5a7a', '#5ab0ff', '#3aff8a', '#ffffff'][k % 5])} class="tw${1 + (k % 3)}"`, tx - w / 2 + rand() * w, HY - th - 6 + r, 1.2, 1.2)
+  }
+  lit.px(`${fill('#ffe680')} class="pu"`, tx - 2, HY - th - 10, 4, 4)
+  // gifts and the floor
+  front.px(fill('#2a1a1a'), 0, HY, W, H - HY)
+  for (const [dx, w, h, c, r] of [[-26, 12, 9, '#d83a5a', '#ffd23f'], [-12, 10, 7, '#3a8ad8', '#ffffff'], [10, 14, 10, '#3aa86a', '#ff5a7a'], [26, 9, 6, '#c86bff', '#ffd23f']]) {
+    front.px(fill(c), tx + dx, HY - h, w, h)
+    front.px(fill(r), tx + dx + w / 2 - 0.6, HY - h, 1.2, h)
+    front.px(fill(r), tx + dx, HY - h / 2 - 0.6, w, 1.2)
+  }
+  bg.raw(`<circle cx="${num(tx)}" cy="${HY - th / 2}" r="${th * 0.8}" fill="url(#treeGlow)" class="pu"/>`)
+  return darkScene(W, H, [bg, room, lit, front, snow], [], radial('treeGlow', '#ffb84a', 0.22))
+}
+
+// ---- Festival: Lamp Night, rooftops lined with lamps, fireworks above
+function lampNight(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 2401 : 2402)
+  const HY = Math.round(H * (isTall ? 0.74 : 0.7))
+  const bg = new Layer(), sky = new Layer(), houses = new Layer(), lit = new Layer('filter="url(#glow)"'), ground = new Layer()
+  bg.px(fill('#0a0618'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#0a0618'], [0.6, '#2a0c3a'], [1, '#5a1a4a']])
+  dots(bg, rand, [0, 0, W, HY * 0.6], 60, ['#ffffff', '#ffd27a'], [0.2, 0.6], 0.3)
+  // fireworks bursting in the sky
+  for (const [fx, fy, c, cls] of [[0.2, 0.18, '#ffd23f', 'fw1'], [0.8, 0.14, '#ff5ad8', 'fw2'], [0.62, 0.3, '#5affc8', 'fw3']]) {
+    const cx = W * fx, cy = H * fy, r = Math.min(W, H) * 0.09
+    let rays = ''
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2
+      for (const t of [0.5, 0.8, 1]) rays += `<rect x="${num(cx + Math.cos(a) * r * t - 0.5)}" y="${num(cy + Math.sin(a) * r * t - 0.5)}" width="1" height="1" fill="${t === 1 ? '#ffffff' : c}"/>`
+    }
+    sky.raw(`<g class="${cls}" style="transform-origin:${num(cx)}px ${num(cy)}px">${rays}</g>`)
+  }
+  // sky lanterns rising
+  for (let k = 0; k < (isTall ? 5 : 8); k++) {
+    const g = new Layer()
+    const x = W * (0.1 + rand() * 0.8), y = HY - 10 - rand() * 30
+    g.px(fill('#ffb84a', 0.9), x, y, 3, 4)
+    g.px(fill('#ffe39a'), x + 0.8, y + 2.5, 1.4, 1.2)
+    sky.raw(`<g class="rise${1 + (k % 2)}" style="animation-delay:-${num(rand() * 14)}s">${g.svg()}</g>`)
+  }
+  // houses with lamp strings, and lamps on the ledges
+  for (let x = 0; x < W;) {
+    const w = 26 + Math.floor(rand() * 20), top = HY - 22 - Math.floor(rand() * 26)
+    houses.px(fill(['#2a1830', '#341a3a', '#26162e'][Math.floor(rand() * 3)]), x, top, w, HY - top)
+    houses.px(fill('#4a2a4a'), x - 1, top - 2, w + 2, 2)
+    for (let wy = top + 5; wy < HY - 6; wy += 9) lit.px(fill('#ffb84a', 0.85), x + 5, wy, 4, 5)
+    lightString(lit, [[x, top + 1], [x + w, top + 1]], 3, ['#ffd23f', '#ff8a2a', '#ff5a7a'], 2.4)
+    for (let lx = x + 3; lx < x + w - 2; lx += 7) lit.px(`${fill('#ffb020')} class="fl"`, lx, top - 4, 1.2, 1.6)
+    x += w + 2
+  }
+  // a rangoli on the ground, and a row of little lamps
+  ground.px(fill('#1a0e1a'), 0, HY, W, H - HY)
+  const rx = W / 2, ry = HY + (H - HY) / 2, rr = Math.min(18, (H - HY) * 0.42)
+  ground.raw(`<g shape-rendering="geometricPrecision">${['#ff3a6a', '#ffd23f', '#3ad8a0', '#5ab0ff', '#ff8a2a'].map((c, i) => `<circle cx="${rx}" cy="${ry}" r="${num(rr * (1 - i * 0.18))}" fill="${c}"/>`).join('')}` +
+    Array.from({ length: 8 }, (_, k) => { const a = (k / 8) * Math.PI * 2; return `<circle cx="${num(rx + Math.cos(a) * rr * 0.62)}" cy="${num(ry + Math.sin(a) * rr * 0.62)}" r="${num(rr * 0.16)}" fill="#ffffff" opacity="0.8"/>` }).join('') + `</g>`)
+  for (let x = 6; x < W; x += 10) {
+    if (Math.abs(x - rx) < rr + 6) continue
+    ground.px(fill('#a85a2a'), x - 1.5, HY + 6, 3, 1.4)
+    lit.px(`${fill('#ffd23f')} class="fl"`, x - 0.4, HY + 4, 0.8, 2)
+  }
+  const extra = `<radialGradient id="warmSky"><stop offset="0" stop-color="#ffb84a" stop-opacity="0.2"/><stop offset="1" stop-color="#ffb84a" stop-opacity="0"/></radialGradient>`
+  bg.raw(`<ellipse cx="${W / 2}" cy="${HY}" rx="${W * 0.6}" ry="40" fill="url(#warmSky)"/>`)
+  return darkScene(W, H, [bg, sky, houses, ground, lit], [], extra)
+}
+
+// ---- Festival: Lantern Street, red lanterns swaying, a paper dragon going by
+function lanternStreet(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 2501 : 2502)
+  const HY = Math.round(H * (isTall ? 0.8 : 0.76))
+  const bg = new Layer(), shops = new Layer(), lit = new Layer('filter="url(#glow)"'), street = new Layer()
+  bg.px(fill('#0c0610'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#0c0610'], [1, '#3a0e16']])
+  disc(bg, W * 0.82, H * 0.14, 8, fill('#ffe8c0'))
+  for (let x = 0; x < W;) {
+    const w = 30 + Math.floor(rand() * 16), top = HY - 40 - Math.floor(rand() * 20)
+    shops.px(fill('#1e0c12'), x, top, w, HY - top)
+    for (let r = 0; r < 5; r++) shops.px(fill('#3a1a1a'), x - 3 + r * 0.6, top - 5 + r, w + 6 - r * 1.2, 1)
+    lit.px(fill('#ffb84a', 0.7), x + 4, HY - 16, w - 8, 12)
+    shops.px(fill('#c8282a'), x + w / 2 - 5, top + 6, 10, 14)
+    for (let k = 0; k < 3; k++) shops.px(fill('#ffd27a'), x + w / 2 - 3, top + 8 + k * 4, 6, 1.6)
+    x += w + 2
+  }
+  // strings of round lanterns, swaying
+  for (const [y, n] of [[H * 0.18, isTall ? 5 : 8], [H * 0.32, isTall ? 4 : 7]]) {
+    street.raw(`<path d="M0 ${num(y)}Q${W / 2} ${num(y + 10)} ${W} ${num(y)}" stroke="#3a2a2a" stroke-width="0.4" fill="none"/>`)
+    for (let k = 0; k < n; k++) {
+      const x = ((k + 0.5) / n) * W, ly = y + 10 * 4 * ((k + 0.5) / n) * (1 - (k + 0.5) / n) + 1
+      const g = new Layer()
+      g.px(fill('#2a1a1a'), x - 0.2, ly, 0.4, 2)
+      g.raw(`<ellipse cx="${num(x)}" cy="${num(ly + 6)}" rx="4.5" ry="4" fill="#e0242b"/>`)
+      g.px(fill('#ffd23f'), x - 2.5, ly + 1.8, 5, 0.8)
+      g.px(fill('#ffd23f'), x - 2.5, ly + 9.6, 5, 0.8)
+      g.px(fill('#ffd23f'), x - 0.3, ly + 10.4, 0.6, 2.5)
+      street.raw(`<g class="sl" style="transform-origin:${num(x)}px ${num(ly)}px;animation-duration:${num(4 + rand() * 3)}s">${g.svg()}</g>`)
+      bg.raw(`<circle cx="${num(x)}" cy="${num(ly + 6)}" r="12" fill="url(#lanternGlow)"/>`)
+    }
+  }
+  // the street and the paper dragon
+  street.px(fill('#1a0c10'), 0, HY, W, H - HY)
+  moving(street, 'cw2', a => {
+    const x0 = isTall ? 30 : 60, y0 = HY + 8
+    for (let k = 0; k < 9; k++) {
+      const y = y0 + Math.sin(k * 0.9) * 3
+      a.px(fill(k % 2 ? '#e0242b' : '#ffb020'), x0 + k * 6, y - 4, 6, 6)
+      a.px(fill('#ffd23f'), x0 + k * 6, y - 5, 6, 1)
+      a.px(fill('#2a1a1a'), x0 + k * 6 + 2.5, y + 2, 1, 4)
+    }
+    a.px(fill('#e0242b'), x0 + 54, y0 - 9, 10, 9)
+    a.px(fill('#ffffff'), x0 + 60, y0 - 7, 2, 2)
+    a.px(fill('#ffd23f'), x0 + 54, y0 - 11, 3, 2)
+    a.px(fill('#ffd23f'), x0 + 60, y0 - 11, 3, 2)
+  })
+  return darkScene(W, H, [bg, shops, lit, street], [], radial('lanternGlow', '#ff6a3a', 0.3))
+}
+
+// ---- Festival: Haunted Hill, a spooky house, pumpkins and bats
+function hauntedHill(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 2601 : 2602)
+  const HY = Math.round(H * (isTall ? 0.8 : 0.76))
+  const bg = new Layer(), hill = new Layer(), lit = new Layer('filter="url(#glow)"'), front = new Layer(), fog = new Layer()
+  bg.px(fill('#0e0618'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#0e0618'], [0.6, '#2a0e3a'], [1, '#4a1a3a']])
+  const mx = W * (isTall ? 0.5 : 0.7), my = H * (isTall ? 0.18 : 0.24)
+  bg.raw(`<circle cx="${num(mx)}" cy="${num(my)}" r="45" fill="url(#moonOrange)"/>`)
+  disc(bg, mx, my, 18, fill('#ffd8a0'))
+  // the hill and the house
+  hill.raw(`<path d="M0 ${HY}Q${W * 0.3} ${HY - 50} ${W * 0.55} ${HY - 40}T${W} ${HY}V${H}H0Z" fill="#120818"/>`)
+  const hx = W * (isTall ? 0.42 : 0.5) - 20, hb = HY - 44
+  hill.px(fill('#0a0410'), hx, hb - 30, 40, 30)
+  for (let r = 0; r < 12; r++) hill.px(fill('#0a0410'), hx - 2 + r * 1.8, hb - 42 + r, 44 - r * 3.6, 1)
+  hill.px(fill('#0a0410'), hx + 28, hb - 48, 6, 14)
+  for (const [dx, dy] of [[6, -24], [26, -24], [6, -12], [26, -12], [16, -36]]) lit.px(`${fill('#ffb020', 0.9)} class="fl"`, hx + dx, hb + dy, 5, 6)
+  // bare trees
+  for (const tx of [W * 0.08, W * 0.9]) {
+    hill.raw(`<path d="M${num(tx)} ${HY}V${HY - 40}M${num(tx)} ${HY - 28}L${num(tx - 10)} ${HY - 40}M${num(tx)} ${HY - 34}L${num(tx + 9)} ${HY - 46}M${num(tx - 6)} ${HY - 35}L${num(tx - 12)} ${HY - 37}" stroke="#0a0410" stroke-width="2.2" fill="none"/>`)
+  }
+  // pumpkins with faces
+  for (const [px, r] of [[W * 0.18, 6], [W * 0.26, 4.5], [W * 0.76, 5.5]]) {
+    front.raw(`<ellipse cx="${num(px)}" cy="${HY + 6 - r}" rx="${num(r * 1.2)}" ry="${r}" fill="#ff7a1a"/>`)
+    front.px(fill('#3a6a2a'), px - 0.6, HY + 6 - r * 2 - 1.5, 1.2, 2)
+    for (const dx of [-r * 0.5, r * 0.3]) lit.px(`${fill('#ffe680')} class="fl"`, px + dx - 0.6, HY + 6 - r * 1.3, 1.4, 1.2)
+    lit.px(`${fill('#ffe680')} class="fl"`, px - r * 0.5, HY + 6 - r * 0.7, r, 0.9)
+  }
+  // a little ghost and bats
+  const gh = new Layer()
+  const gx = W * (isTall ? 0.24 : 0.3), gy = H * 0.42
+  gh.raw(`<path d="M${num(gx)} ${num(gy + 12)}V${num(gy + 4)}a6 6 0 0 1 12 0V${num(gy + 12)}l-2 -2l-2 2l-2 -2l-2 2l-2 -2z" fill="#f4f0ff" opacity="0.85"/>`)
+  gh.px(fill('#2a1a3a'), gx + 3.5, gy + 3, 1.2, 1.6)
+  gh.px(fill('#2a1a3a'), gx + 7.3, gy + 3, 1.2, 1.6)
+  front.raw(`<g class="bo">${gh.svg()}</g>`)
+  moving(front, 'fy', a => {
+    for (const [bx, by] of isTall ? [[100, 60], [120, 72], [86, 80]] : [[200, 40], [214, 52], [230, 36], [190, 60]]) {
+      a.px(fill('#0a0410'), bx, by, 1.5, 1)
+      a.px(`${fill('#0a0410')} class="ra"`, bx - 2.5, by - 1, 2.5, 0.8)
+      a.px(`${fill('#0a0410')} class="ra"`, bx + 1.5, by - 1, 2.5, 0.8)
+      a.px(`${fill('#0a0410')} class="rb"`, bx - 2.5, by + 0.6, 2.5, 0.8)
+      a.px(`${fill('#0a0410')} class="rb"`, bx + 1.5, by + 0.6, 2.5, 0.8)
+    }
+  })
+  moving(fog, 'dt', a => { for (let k = 0; k < 6; k++) a.px(fill('#c8b8e8', 0.12), rand() * W - 20, HY - 8 + rand() * 16, 40 + rand() * 40, 4) })
+  return darkScene(W, H, [bg, hill, lit, front, fog], [], radial('moonOrange', '#ffb060', 0.35))
+}
+
+// ---- Sport: Cricket Night, a floodlit ground and a scoreboard
+function cricketNight(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 2701 : 2702)
+  const HY = Math.round(H * (isTall ? 0.6 : 0.5))
+  const bg = new Layer(), stands = new Layer(), lit = new Layer('filter="url(#glow)"'), field = new Layer(), hud = new Layer(), hudGlow = new Layer('filter="url(#glow)"')
+  bg.px(fill('#040818'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#040818'], [1, '#14244a']])
+  for (const fx of isTall ? [0.12, 0.88] : [0.08, 0.36, 0.64, 0.92]) {
+    const x = W * fx, top = HY - (isTall ? 70 : 58)
+    stands.px(fill('#2a3050'), x - 0.5, top, 1.2, HY - top)
+    stands.px(fill('#2a3050'), x - 5, top - 4, 10, 5)
+    lit.px(fill('#fff8e0'), x - 4.5, top - 3.5, 9, 3.5)
+    bg.raw(`<polygon points="${x - 5},${top} ${x + 5},${top} ${x + 40},${H} ${x - 40},${H}" fill="url(#flood)"/>`)
+  }
+  for (let r = 0; r < 6; r++) {
+    const y = HY - 22 + r * 3.6
+    stands.px(fill(r % 2 ? '#141a30' : '#1a2038'), 0, y, W, 3.6)
+    for (let x = 1; x < W; x += 1.6) if (rand() < 0.6) stands.px(`${fill(['#3a8ad8', '#ffd23f', '#ff6a5a', '#ffffff', '#3ad88a'][Math.floor(rand() * 5)], op1(0.5 + rand() * 0.3))}${rand() < 0.1 ? ` class="tw${1 + Math.floor(rand() * 3)}"` : ''}`, x, y + 1, 0.8, 1.2)
+  }
+  // the outfield, mown in stripes, and the pitch in the middle
+  for (let y = HY; y < H; y += 6) field.px(fill(((y - HY) / 6) % 2 ? '#2a8a3a' : '#33994a'), 0, y, W, 6)
+  field.raw(`<ellipse cx="${W / 2}" cy="${num(HY + (H - HY) * 0.55)}" rx="${num(W * 0.47)}" ry="${num((H - HY) * 0.42)}" fill="none" stroke="#ffffff" stroke-width="0.4" opacity="0.6"/>`)
+  const px = W / 2, py = HY + (H - HY) * 0.25
+  field.raw(`<polygon points="${px - 4},${num(py)} ${px + 4},${num(py)} ${px + 9},${H} ${px - 9},${H}" fill="#c8b078"/>`)
+  for (const sy of [py + 2, H - 8]) for (const dx of [-1.2, 0, 1.2]) field.px(fill('#f4e8c8'), px + dx - 0.3, sy, 0.6, 3)
+  field.px(fill('#f4f4f4'), px + 3, H - 18, 2, 6)
+  field.px(fill('#f4f4f4'), px + 2.5, H - 20, 3, 2)
+  moving(field, 'fy', a => { const x = isTall ? 120 : 220, y = HY - 20; a.px(fill('#e0242b'), x, y, 1.4, 1.4); a.raw(`<rect x="${x + 1.4}" y="${y + 0.4}" width="14" height="0.6" fill="url(#trailR)" opacity="0.6"/>`) })
+  panel(hud, hudGlow, 8, 8, 60, 'SCOREBOARD', [
+    [['RUNS ', '#8a9ab8'], ['287/4', '#ffd23f']],
+    [['OVERS ', '#8a9ab8'], ['48.2', '#9ff0ff']],
+    [['NEED ', '#8a9ab8'], ['9 OFF 10', '#5dffb0', 'blink']],
+  ], '#ffd23f')
+  const extra = `<linearGradient id="flood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6d8" stop-opacity="0.16"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></linearGradient>`
+  return darkScene(W, H, [bg, stands, lit, field], [hud, hudGlow], extra)
+}
+
+// ---- Sport: Football Final, a sunny pitch, flags and a scoreboard
+function footballFinal(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 2801 : 2802)
+  const HY = Math.round(H * (isTall ? 0.56 : 0.46))
+  const bg = new Layer(), stands = new Layer(), pitch = new Layer(), play = new Layer(), hud = new Layer()
+  bg.px(fill('#8ac8f8'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#6ab4f4'], [1, '#d4ecfc']])
+  moving(bg, 'dt', a => { for (const [cx, cy, cw] of [[40, 16, 36], [180, 26, 44]]) cloud(a, cx, cy, cw) })
+  stands.px(fill('#c8ccd4'), 0, HY - 34, W, 4)
+  for (let r = 0; r < 7; r++) {
+    const y = HY - 30 + r * 4
+    stands.px(fill(r % 2 ? '#e4e6ec' : '#d4d8e0'), 0, y, W, 4)
+    for (let x = 1; x < W; x += 1.5) if (rand() < 0.7) stands.px(fill(x < W / 2 ? (rand() < 0.7 ? '#d8283a' : '#ffffff') : (rand() < 0.7 ? '#2a5ad8' : '#ffd23f'), 0.85), x, y + 1, 0.9, 1.4)
+  }
+  for (const [fx, c] of [[0.2, '#d8283a'], [0.8, '#2a5ad8']]) {
+    const x = W * fx, y = HY - 40
+    stands.px(fill('#6a6a70'), x, y, 0.6, 12)
+    const f = new Layer()
+    f.px(fill(c), x + 0.6, y, 10, 6)
+    f.px(fill('#ffffff'), x + 0.6, y + 2.4, 10, 1.2)
+    stands.raw(`<g class="wv" ${rot(x + 0.6, y)}>${f.svg()}</g>`)
+  }
+  for (let x = 0; x < W; x += 14) pitch.px(fill(((x / 14) % 2) ? '#3aa04a' : '#46b056'), x, HY, 14, H - HY)
+  pitch.raw(`<g fill="none" stroke="#ffffff" stroke-width="0.6" opacity="0.85"><path d="M${W / 2} ${HY}V${H}"/><circle cx="${W / 2}" cy="${num(HY + (H - HY) * 0.5)}" r="${num((H - HY) * 0.22)}"/><rect x="2" y="${num(HY + (H - HY) * 0.25)}" width="${num(W * 0.12)}" height="${num((H - HY) * 0.5)}"/><rect x="${num(W - 2 - W * 0.12)}" y="${num(HY + (H - HY) * 0.25)}" width="${num(W * 0.12)}" height="${num((H - HY) * 0.5)}"/></g>`)
+  for (const gx of [2, W - 6]) { pitch.px(fill('#ffffff'), gx, HY + (H - HY) * 0.38, 4, 0.8); pitch.px(fill('#ffffff'), gx + (gx < 10 ? 0 : 3.2), HY + (H - HY) * 0.38, 0.8, (H - HY) * 0.24) }
+  for (let k = 0; k < 10; k++) {
+    const x = W * (0.15 + rand() * 0.7), y = HY + 6 + rand() * (H - HY - 14)
+    play.px(fill(k % 2 ? '#d8283a' : '#2a5ad8'), x, y, 2, 3)
+    play.px(fill('#f0c8a0'), x + 0.4, y - 1.2, 1.2, 1.2)
+    play.px(fill('#2a2a2a'), x + 0.2, y + 3, 1.6, 1.2)
+  }
+  moving(play, 'cw2', a => { disc(a, isTall ? 40 : 90, H - 12, 1.4, fill('#ffffff')) })
+  lightPanel(hud, isTall ? W - 64 : W / 2 - 29, isTall ? 8 : 4, 58, 'FINAL', [
+    [['RED ', '#d8283a'], ['2', '#1b1530'], [' - ', '#6a6a7a'], ['1', '#1b1530'], [' BLUE', '#2a5ad8']],
+    [['TIME ', '#6a6a7a'], ["90+3'", '#c0187a', 'blink']],
+  ], '#2a5ad8')
+  return lightScene(W, H, [bg, stands, pitch, play], [hud])
+}
+
+// ---- City: Monsoon City, a rainy seafront curve of streetlights
+function monsoonCity(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 2901 : 2902)
+  const HY = Math.round(H * (isTall ? 0.62 : 0.56))
+  const bg = new Layer(), city = new Layer(), lit = new Layer('filter="url(#glow)"'), sea = new Layer(), road = new Layer(), wet = new Layer()
+  bg.px(fill('#0a0e1a'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#141a2c'], [0.7, '#2a3048'], [1, '#4a4058']])
+  skyline(city, lit, rand, W, HY, 14, isTall ? 60 : 50, '#121628', ['#ffd27a', '#ffffff', '#ffb070'])
+  // the curving seafront, lamps along it like a necklace
+  const curve = x => HY + 8 + (H - HY) * 0.28 * Math.pow((x - W * 0.1) / W, 2) * 2.2
+  for (let x = 0; x < W; x += 2) { const y = curve(x); sea.px(fill('#0c1424'), x, y, 2, H - y) }
+  for (let x = 0; x < W; x += 2) { const y = curve(x); road.px(fill('#1a1a24'), x, y - 5, 2, 5) }
+  for (let x = 4; x < W; x += 9) lit.px(`${fill('#ffd27a')}${x % 27 === 4 ? ' class="fl"' : ''}`, x, curve(x) - 8, 1.4, 1.4)
+  for (let x = 4; x < W; x += 9) sea.px(fill('#ffd27a', 0.25), x - 1, curve(x) + 3 + (x % 5), 3.4, 0.6)
+  for (let i = 0; i < 30; i++) sea.px(`${fill('#8ab0e0', 0.35)} class="tw${1 + (i % 3)}"`, rand() * W, curve(rand() * W) + 6 + rand() * 30, 4 + rand() * 6, 0.5)
+  // taxis on the seafront road
+  for (const [cls, x, dir] of [['d1', isTall ? 40 : 80, 1], ['d2', isTall ? 110 : 220, -1]]) {
+    moving(road, cls, a => {
+      const y = curve(x) - 7.5
+      a.px(fill('#1a1a1a'), x, y, 10, 3)
+      a.px(fill('#ffd23f'), x + 2, y - 2, 6, 2)
+      a.px(fill('#9fd0ff', 0.7), x + 3, y - 1.6, 4, 1.2)
+      a.px(fill(dir > 0 ? '#ffe8a0' : '#ff3a3a'), dir > 0 ? x + 9.5 : x, y + 0.6, 0.6, 0.8)
+    })
+  }
+  // umbrellas
+  for (const [ux, c] of [[W * 0.2, '#e0242b'], [W * 0.34, '#2a6ad8'], [W * 0.7, '#ffd23f']]) {
+    const y = curve(ux) - 13
+    road.raw(`<path d="M${num(ux - 4)} ${num(y)}a4 3 0 0 1 8 0z" fill="${c}"/>`)
+    road.px(fill('#2a2a2a'), ux - 0.2, y, 0.4, 5)
+    road.px(fill('#2a2a30'), ux - 0.8, y + 3, 1.6, 4)
+  }
+  rainfall(wet, rand, W, H, isTall ? 140 : 180)
+  return darkScene(W, H, [bg, city, sea, road, lit, wet])
+}
+
+// ---- City: Tokyo Night, a scramble crossing, vertical signs and a lattice tower
+function tokyoNight(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 3001 : 3002)
+  const HY = Math.round(H * (isTall ? 0.72 : 0.66))
+  const bg = new Layer(), far = new Layer(), city = new Layer(), lit = new Layer('filter="url(#glow)"'), street = new Layer()
+  bg.px(fill('#070414'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#070414'], [0.7, '#1a0e3a'], [1, '#3a1450']])
+  // a red-and-white lattice tower in the distance
+  const tx = W * (isTall ? 0.5 : 0.62), tb = HY - 30
+  for (let r = 0; r < 60; r++) { const w = 1 + (r / 60) * 14; far.px(fill(Math.floor(r / 8) % 2 ? '#f4f4f4' : '#e0442a'), tx - w / 2, tb - 60 + r, w, 1) }
+  far.px(fill('#e0442a'), tx - 6, tb - 34, 12, 2)
+  lit.px(`${fill('#ff3a3a')} class="blink"`, tx - 0.5, tb - 63, 1, 1)
+  skyline(city, lit, rand, W, HY, 22, isTall ? 80 : 70, '#120a24', ['#ff6ab0', '#7fe8ff', '#ffd27a', '#b88aff'])
+  // vertical signs on both sides
+  for (const [x, c] of [[6, '#ff3a8a'], [20, '#3ae8ff'], [W - 14, '#ffd23f'], [W - 28, '#8aff6a']]) {
+    city.px(fill('#000', 0.7), x - 1, HY - 64, 7, 46)
+    for (let k = 0; k < 7; k++) glyph(lit, rand, x, HY - 62 + k * 6, 1.2, `${fill(c)}${k === 2 ? ' class="fl"' : ''}`)
+  }
+  // a giant screen
+  const sx = isTall ? W - 70 : W * 0.3 - 20
+  city.px(fill('#0a0614'), sx, HY - 70, 46, 28)
+  lit.px(`${fill('#ff6ab0', 0.6)} class="pu"`, sx + 2, HY - 68, 42, 24)
+  text(lit, 'HELLO', sx + 23 - textWidth('HELLO', 1.2) / 2, HY - 59, 1.2, fill('#ffffff'))
+  // the crossing, people crossing both ways
+  street.px(fill('#12101c'), 0, HY, W, H - HY)
+  for (let x = 0; x < W; x += 8) street.px(fill('#e8e8f0', 0.8), x, HY + (H - HY) * 0.3, 5, (H - HY) * 0.25)
+  street.raw(`<path d="M0 ${HY + 4}L${W} ${H - 4}M${W} ${HY + 4}L0 ${H - 4}" stroke="#e8e8f0" stroke-width="3" stroke-dasharray="3 3" opacity="0.6"/>`)
+  for (const [cls, n] of [['cw2', 8], ['cw', 8]]) {
+    moving(street, cls, a => {
+      for (let k = 0; k < n; k++) {
+        const x = (isTall ? 20 : 40) + k * 9 + rand() * 4, y = HY + (H - HY) * (0.32 + rand() * 0.18)
+        a.px(fill(['#e8e8f0', '#2a2a3a', '#ff6ab0', '#3ae8ff'][k % 4]), x, y, 1.6, 3.4)
+        a.px(fill('#f0c8a0'), x + 0.2, y - 1.2, 1.2, 1.2)
+      }
+    })
+  }
+  return darkScene(W, H, [bg, far, city, lit, street])
+}
+
+// ---- City: Rooftop Skyline, a water tower over a city at dusk
+function rooftopSkyline(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 3101 : 3102)
+  const HY = Math.round(H * (isTall ? 0.78 : 0.74))
+  const bg = new Layer(), far = new Layer(), lit = new Layer('filter="url(#glow)"'), roof = new Layer()
+  bg.px(fill('#1a1030'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#14102e'], [0.5, '#4a1a4a'], [0.8, '#c84a4a'], [1, '#ffa05a']])
+  // the skyline, with a stepped spire
+  skyline(far, lit, rand, W, HY - 10, 20, isTall ? 70 : 60, '#1a1024', ['#ffd27a', '#ffe8c0'])
+  const sx = W * (isTall ? 0.5 : 0.58)
+  for (let r = 0; r < 8; r++) far.px(fill('#1a1024'), sx - 12 + r * 1.5, HY - 90 + r * 6, 24 - r * 3, 6)
+  far.px(fill('#1a1024'), sx - 0.6, HY - 108, 1.2, 18)
+  far.px(fill('#1a1024'), sx - 12, HY - 48, 24, 40)
+  lit.px(`${fill('#ff3a3a')} class="blink"`, sx - 0.5, HY - 109, 1, 1)
+  // a suspension bridge far off
+  const by = HY - 18
+  far.raw(`<path d="M0 ${by}Q${W * 0.2} ${by + 8} ${W * 0.4} ${by}" stroke="#2a1a30" stroke-width="0.6" fill="none"/>`)
+  far.px(fill('#2a1a30'), 0, by + 4, W * 0.4, 1)
+  // the rooftop: water tower, vents, a chair
+  roof.px(fill('#2a1e2a'), 0, HY, W, H - HY)
+  roof.px(fill('#3a2a3a'), 0, HY, W, 1)
+  const wx = isTall ? 16 : 26
+  roof.px(fill('#5a3a2a'), wx, HY - 30, 18, 16)
+  for (let y = HY - 28; y < HY - 14; y += 3) roof.px(fill('#4a2a1a'), wx, y, 18, 0.6)
+  for (let r = 0; r < 6; r++) roof.px(fill('#3a2a2a'), wx + r * 1.4, HY - 36 + r, 18 - r * 2.8, 1)
+  for (const dx of [2, 15]) roof.px(fill('#2a2a2a'), wx + dx, HY - 14, 1, 14)
+  roof.px(fill('#4a4a54'), W - 40, HY - 8, 10, 8)
+  roof.px(fill('#3a3a44'), W - 38, HY - 12, 6, 4)
+  roof.px(fill('#c8a040'), W * 0.5, HY + 6, 10, 1.2)
+  roof.px(fill('#c8a040'), W * 0.5 + 8, HY + 1, 1.2, 6)
+  lightString(lit, [[wx + 18, HY - 20], [W * 0.5, HY - 12], [W - 30, HY - 18]], 5, ['#ffe8a0', '#ffd27a'])
+  return darkScene(W, H, [bg, far, lit, roof])
+}
+
+// ---- Nature: Aurora, northern lights over snowy peaks and a lake
+function aurora(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 3201 : 3202)
+  const HY = Math.round(H * (isTall ? 0.7 : 0.66))
+  const bg = new Layer(), sky = new Layer(), land = new Layer(), lit = new Layer('filter="url(#glow)"'), lake = new Layer()
+  bg.px(fill('#020814'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#020814'], [1, '#0c2034']])
+  dots(bg, rand, [0, 0, W, HY], isTall ? 120 : 180, ['#ffffff', '#cfe8ff'], [0.2, 0.8], 0.35)
+  // ribbons of light, rising and waving
+  for (const [y0, amp, c, cls] of [[H * 0.18, 10, '#3aff9a', 'sl'], [H * 0.26, 8, '#8a5aff', 'sl'], [H * 0.12, 6, '#3ae8ff', 'bo']]) {
+    let d = ''
+    for (let x = -10; x <= W + 10; x += 4) d += `${x === -10 ? 'M' : 'L'}${x} ${num(y0 + Math.sin(x * 0.04 + y0) * amp)}`
+    sky.raw(`<g class="${cls}" style="transform-origin:${W / 2}px ${num(y0)}px;animation-duration:14s"><path d="${d}" stroke="${c}" stroke-width="10" opacity="0.18" fill="none"/><path d="${d}" stroke="${c}" stroke-width="3" opacity="0.4" fill="none"/></g>`)
+  }
+  // peaks with snow
+  for (const [lift, amp, c, snow] of [[24, 34, '#3a4e6e', '#d8e4f8'], [6, 20, '#243650', '#eef4ff']]) {
+    const layer = new Layer()
+    let h = amp / 2
+    for (let x = 0; x < W; x += 3) {
+      h = Math.max(4, Math.min(amp, h + (rand() - 0.5) * 8))
+      const top = Math.round(HY - lift - h)
+      layer.px(fill(c), x, top, 3, HY - top)
+      layer.px(fill(snow, 0.9), x, top, 3, 3)
+    }
+    land.raw(layer.svg())
+  }
+  lake.px(fill('#04101c'), 0, HY, W, H - HY)
+  for (const [y, c] of [[HY + 6, '#3aff9a'], [HY + 12, '#8a5aff'], [HY + 20, '#3ae8ff']]) lake.px(`${fill(c, 0.25)} class="tw${1 + (y % 3)}"`, W * 0.1, y, W * 0.8, 1)
+  // a tent glowing on the shore
+  const tx = W * (isTall ? 0.2 : 0.16)
+  lit.raw(`<path d="M${num(tx)} ${HY}l8 -10l8 10z" fill="#ffb84a" opacity="0.9"/>`)
+  land.px(fill('#3a2a1a'), tx + 7.5, HY - 10, 1, 10)
+  return darkScene(W, H, [bg, sky, land, lake, lit])
+}
+
+// ---- Nature: Coral Reef, light rays, coral, fish and a turtle
+function coralReef(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 3301 : 3302)
+  const bg = new Layer(), rays = new Layer(), reef = new Layer(), fish = new Layer(), bubbles = new Layer()
+  bg.px(fill('#2a9ad8'), 0, 0, W, H)
+  band(bg, W, 0, H, [[0, '#7fd8f8'], [0.5, '#3aa8e0'], [1, '#1a6aa8']])
+  for (let k = 0; k < 6; k++) {
+    const x = W * (0.1 + k * 0.16)
+    rays.raw(`<polygon points="${num(x)},0 ${num(x + 10)},0 ${num(x + 40)},${H} ${num(x + 20)},${H}" fill="#ffffff" opacity="0.08" class="pu"/>`)
+  }
+  // the sea floor and coral
+  const fy = H * (isTall ? 0.82 : 0.78)
+  reef.raw(`<path d="M0 ${num(fy)}Q${W * 0.25} ${num(fy - 8)} ${W / 2} ${num(fy)}T${W} ${num(fy)}V${H}H0Z" fill="#f0dca0"/>`)
+  for (let k = 0; k < (isTall ? 10 : 16); k++) {
+    const x = rand() * W, h = 8 + rand() * 16, c = ['#ff6a8a', '#ff9a3a', '#c86bff', '#ffd23f', '#ff5a5a'][k % 5]
+    if (k % 3 === 0) { for (const dx of [-3, 0, 3]) reef.px(fill(c), x + dx, fy - h + Math.abs(dx), 1.6, h - Math.abs(dx)); reef.px(fill(c), x - 3, fy - h * 0.5, 7.6, 1.4) }
+    else if (k % 3 === 1) disc(reef, x, fy - 3, Math.round(h * 0.35), fill(c))
+    else for (let s = 0; s < 4; s++) reef.raw(`<path d="M${num(x + s * 2)} ${num(fy)}q${num(-2 + s)} ${num(-h / 2)} ${num(1 + s * 0.5)} ${num(-h)}" stroke="${c}" stroke-width="1" fill="none"/>`)
+  }
+  for (let k = 0; k < 6; k++) { const x = rand() * W; reef.raw(`<path d="M${num(x)} ${num(fy)}q-3 -12 1 -24q4 -8 0 -16" stroke="#3aa86a" stroke-width="1.2" fill="none" class="sl" style="transform-origin:${num(x)}px ${num(fy)}px;animation-duration:6s"/>`) }
+  // schools of fish and a turtle
+  for (const [cls, y, c, n] of [['cw2', H * 0.36, '#ffd23f', 7], ['cw', H * 0.5, '#ff7a3a', 5]]) {
+    moving(fish, cls, a => {
+      for (let k = 0; k < n; k++) {
+        const x = (isTall ? 30 : 60) + (k % 4) * 6, yy = y + Math.floor(k / 4) * 5 + (k % 2) * 2
+        a.px(fill(c), x, yy, 4, 2)
+        a.px(fill(c), x - 1.5, yy - 0.5, 1.5, 3)
+        a.px(fill('#1a1a2a'), x + 3, yy + 0.4, 0.6, 0.6)
+      }
+    })
+  }
+  moving(fish, 'fy', a => {
+    const x = isTall ? 110 : 200, y = H * 0.24
+    a.raw(`<ellipse cx="${x}" cy="${num(y)}" rx="8" ry="5" fill="#4a8a4a"/><ellipse cx="${x}" cy="${num(y)}" rx="6" ry="3.5" fill="#7ab86a"/>`)
+    a.px(fill('#4a8a4a'), x - 12, y - 1, 4, 2.5)
+    a.px(fill('#4a8a4a'), x + 2, y - 7, 5, 2)
+    a.px(fill('#4a8a4a'), x + 2, y + 5, 5, 2)
+  })
+  for (let k = 0; k < 16; k++) { const g = new Layer(); g.px(fill('#ffffff', 0.6), rand() * W, fy - rand() * 20, 1, 1); bubbles.raw(`<g class="rise${1 + (k % 2)}" style="animation-delay:-${num(rand() * 14)}s">${g.svg()}</g>`) }
+  return lightScene(W, H, [bg, rays, reef, fish, bubbles])
+}
+
+// ---- Nature: Rainforest, misty layers, a waterfall, parrots
+function rainforest(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 3401 : 3402)
+  const bg = new Layer(), mist = new Layer(), falls = new Layer(), leaves = new Layer(), birds = new Layer()
+  bg.px(fill('#cfe8d0'), 0, 0, W, H)
+  band(bg, W, 0, H, [[0, '#e8f4e0'], [0.6, '#b8dcb8'], [1, '#6aa86a']])
+  for (const [base, c, n] of [[H * 0.5, '#9ac89a', 9], [H * 0.66, '#6aa86a', 8], [H * 0.82, '#3a7a44', 7]]) {
+    for (let k = 0; k < n; k++) { const x = (k / (n - 1)) * W + (rand() - 0.5) * 20; disc(mist, x, base, Math.round(14 + rand() * 12), fill(c)) }
+    mist.px(fill(c), 0, base, W, H - base)
+  }
+  // a waterfall from a cliff
+  const fx = W * (isTall ? 0.62 : 0.68), top = H * 0.2
+  falls.px(fill('#5a7a5a'), fx - 16, top - 4, 40, 8)
+  for (let k = 0; k < 6; k++) falls.px(`${fill(k % 2 ? '#ffffff' : '#d8f0ff', 0.85)} class="f${1 + (k % 2)}"`, fx - 3 + k * 1.2, top + 2, 1.2, H * 0.48)
+  falls.raw(`<ellipse cx="${num(fx)}" cy="${num(H * 0.7)}" rx="14" ry="3" fill="#ffffff" opacity="0.7" class="pu"/>`)
+  // big leaves framing the edges
+  for (const [x, y, a, c] of [[0, H * 0.4, -30, '#2a6a2a'], [6, H * 0.7, -10, '#3a8a3a'], [W, H * 0.35, 210, '#2a6a2a'], [W - 4, H * 0.75, 190, '#3a8a3a']]) {
+    leaves.raw(`<g transform="rotate(${a} ${num(x)} ${num(y)})"><ellipse cx="${num(x + 26)}" cy="${num(y)}" rx="28" ry="9" fill="${c}"/><path d="M${num(x)} ${num(y)}H${num(x + 52)}" stroke="#1a4a1a" stroke-width="0.6"/></g>`)
+  }
+  // parrots flying
+  moving(birds, 'fy', a => {
+    for (const [bx, by, c] of isTall ? [[100, 60, '#e0242b'], [116, 70, '#2a6ad8']] : [[180, 40, '#e0242b'], [196, 50, '#2a6ad8'], [210, 36, '#ffd23f']]) {
+      a.px(fill(c), bx, by, 4, 2)
+      a.px(fill(c), bx + 4, by - 1, 2, 2)
+      a.px(fill('#ffd23f'), bx + 6, by - 0.5, 1, 1)
+      a.px(`${fill(c)} class="ra"`, bx + 1, by - 2.5, 3, 1)
+      a.px(`${fill(c)} class="rb"`, bx + 1, by + 2, 3, 1)
+      a.px(fill(c), bx - 3, by + 0.5, 3, 1)
+    }
+  })
+  rainfall(birds, rand, W, H, isTall ? 50 : 70)
+  return lightScene(W, H, [bg, mist, falls, leaves, birds])
+}
+
+// ---- Dev: Container Port, cranes stacking containers onto a ship
+function containerPort(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 3501 : 3502)
+  const HY = Math.round(H * (isTall ? 0.66 : 0.6))
+  const bg = new Layer(), port = new Layer(), ship = new Layer(), sea = new Layer(), hud = new Layer()
+  bg.px(fill('#a8d8f8'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#8ac8f4'], [1, '#e0f2fc']])
+  moving(bg, 'dt', a => { for (const [cx, cy, cw] of [[50, 20, 40], [200, 30, 36]]) cloud(a, cx, cy, cw) })
+  const colors = ['#e0442a', '#2a6ad8', '#3aa86a', '#ffb020', '#8a4ad8', '#2ab8c8']
+  const box = (L, x, y, c) => { L.px(fill(c), x, y, 12, 6); for (let k = 1; k < 12; k += 2) L.px(fill(mix(c, '#000000', 0.25)), x + k, y + 0.6, 0.5, 4.8); L.px(fill(mix(c, '#ffffff', 0.3)), x, y, 12, 0.6) }
+  // the quay with stacks
+  port.px(fill('#8a8a90'), 0, HY - 4, W, 4)
+  for (let x = 2; x < W * 0.34; x += 13) for (let r = 0; r < 1 + Math.floor(rand() * 3); r++) box(port, x, HY - 10 - r * 6, colors[Math.floor(rand() * colors.length)])
+  // gantry cranes, one lifting a container that bobs
+  for (const cx of isTall ? [W * 0.55] : [W * 0.45, W * 0.72]) {
+    port.px(fill('#e0442a'), cx - 14, HY - 60, 2, 56)
+    port.px(fill('#e0442a'), cx + 12, HY - 60, 2, 56)
+    port.px(fill('#e0442a'), cx - 20, HY - 62, 44, 3)
+    port.raw(`<path d="M${num(cx - 14)} ${HY - 60}L${num(cx + 14)} ${HY - 20}M${num(cx + 14)} ${HY - 60}L${num(cx - 14)} ${HY - 20}" stroke="#c83a2a" stroke-width="0.8"/>`)
+    const lift = new Layer()
+    lift.px(fill('#3a3a44'), cx - 0.3, HY - 59, 0.6, 20)
+    box(lift, cx - 6, HY - 39, colors[Math.floor(rand() * colors.length)])
+    port.raw(`<g class="bo">${lift.svg()}</g>`)
+  }
+  // the ship, stacked high
+  const sx = W * (isTall ? 0.32 : 0.4), sw = isTall ? W * 0.62 : W * 0.56
+  ship.raw(`<path d="M${num(sx)} ${HY + 2}H${num(sx + sw)}l-6 12H${num(sx + 6)}Z" fill="#2a3a5a"/>`)
+  ship.px(fill('#e0442a'), sx + 6, HY + 11, sw - 12, 3)
+  for (let x = sx + 4; x < sx + sw - 18; x += 12.5) for (let r = 0; r < 2 + Math.floor(rand() * 2); r++) box(ship, x, HY - 4 - r * 6, colors[Math.floor(rand() * colors.length)])
+  ship.px(fill('#f4f4f4'), sx + sw - 16, HY - 14, 10, 16)
+  for (let k = 0; k < 3; k++) ship.px(fill('#2a6ad8'), sx + sw - 14 + k * 3, HY - 11, 2, 2)
+  sea.px(fill('#2a7ab8'), 0, HY + 14, W, H - HY - 14)
+  sea.px(fill('#3a8ac8'), 0, HY, sx, 14)
+  for (let i = 0; i < 40; i++) sea.px(`${fill('#ffffff', 0.35)} class="tw${1 + (i % 3)}"`, rand() * W, HY + 16 + rand() * (H - HY - 18), 3 + rand() * 5, 0.5)
+  lightPanel(hud, 8, 8, 60, 'HARBOUR.YML', [
+    [['REPLICAS ', '#6a6a7a'], ['12/12', '#0f8a52']],
+    [['IMAGE ', '#6a6a7a'], ['APP:LATEST', '#2a6ad8']],
+    [['STATUS ', '#6a6a7a'], ['SHIPPING', '#c0187a', 'blink']],
+  ], '#2a6ad8')
+  return lightScene(W, H, [bg, port, sea, ship], [hud])
+}
+
+// ---- Dev: Git Metro, a transit map of branches and merges
+function gitMetro(W, H) {
+  const isTall = H > W
+  const bg = new Layer(), map = new Layer(), train = new Layer(), hud = new Layer()
+  bg.px(fill('#f8f8f4'), 0, 0, W, H)
+  for (let x = 0; x < W; x += 10) bg.px(fill('#eceee8'), x, 0, 0.4, H)
+  for (let y = 0; y < H; y += 10) bg.px(fill('#eceee8'), 0, y, W, 0.4)
+  const y0 = H * (isTall ? 0.5 : 0.52)
+  const x0 = W * 0.06, x1 = W * 0.94
+  // main, and branches that leave and come back
+  const lines = isTall
+    ? [['#e0242b', 'FEATURE', [[0.15, 0], [0.25, -1], [0.55, -1], [0.65, 0]], -30], ['#2a8a3a', 'HOTFIX', [[0.45, 0], [0.52, 1], [0.7, 1], [0.78, 0]], 26], ['#8a4ad8', 'DOCS', [[0.1, 0], [0.18, 1], [0.32, 1], [0.4, 0]], 26]]
+    : [['#e0242b', 'FEATURE', [[0.12, 0], [0.2, -1], [0.5, -1], [0.58, 0]], -34], ['#2a8a3a', 'HOTFIX', [[0.55, 0], [0.62, 1], [0.75, 1], [0.82, 0]], 30], ['#ffb020', 'RELEASE', [[0.3, 0], [0.38, 1], [0.48, 1], [0.52, 0]], 30], ['#8a4ad8', 'EXPERIMENT', [[0.62, 0], [0.7, -1], [0.9, -1]], -30]]
+  map.raw(`<path d="M${num(x0)} ${num(y0)}H${num(x1)}" stroke="#2a5ad8" stroke-width="3.2" stroke-linecap="round"/>`)
+  for (const [c, name, pts, dy] of lines) {
+    const d = pts.map(([t, k], i) => `${i ? 'L' : 'M'}${num(x0 + (x1 - x0) * t)} ${num(y0 + (k ? dy : 0))}`).join('')
+    map.raw(`<path d="${d}" stroke="${c}" stroke-width="2.4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`)
+    const [lt] = pts[1]
+    text(map, name, x0 + (x1 - x0) * lt + 2, y0 + dy + (dy < 0 ? -7 : 3), 0.6, fill(c))
+    for (const [t, k] of pts) map.raw(`<circle cx="${num(x0 + (x1 - x0) * t)}" cy="${num(y0 + (k ? dy : 0))}" r="2" fill="#ffffff" stroke="#1a1a2a" stroke-width="0.8"/>`)
+  }
+  for (let t = 0; t <= 1.001; t += 0.1) map.raw(`<circle cx="${num(x0 + (x1 - x0) * t)}" cy="${num(y0)}" r="2.2" fill="#ffffff" stroke="#1a1a2a" stroke-width="0.9"/>`)
+  text(map, 'MAIN', x0, y0 + 5, 0.7, fill('#2a5ad8'))
+  // a train running down main
+  moving(train, 'cw', a => { const x = isTall ? 40 : 90; a.raw(`<rect x="${x}" y="${num(y0 - 2.2)}" width="10" height="4.4" rx="2" fill="#1a1a2a"/>`); a.px(fill('#ffd23f'), x + 8.5, y0 - 0.6, 1, 1.2) })
+  lightPanel(hud, isTall ? 8 : W - 66, 8, 58, 'NEXT TRAIN', [
+    [['TO ', '#6a6a7a'], ['MAIN', '#2a5ad8']],
+    [['VIA ', '#6a6a7a'], ['CODE REVIEW', '#c0187a']],
+    [['DUE ', '#6a6a7a'], ['2 MIN', '#0f8a52', 'blink']],
+  ], '#2a5ad8')
+  return lightScene(W, H, [bg, map, train], [hud])
+}
+
+// ---- Dev: Server Fire, a server room calmly on fire
+function serverFire(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 3701 : 3702)
+  const HY = Math.round(H * (isTall ? 0.8 : 0.76))
+  const bg = new Layer(), room = new Layer(), glow = new Layer('filter="url(#glow)"'), fire = new Layer(), desk = new Layer(), smoke = new Layer()
+  bg.px(fill('#0a0c12'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#0a0c12'], [1, '#1a1418']])
+  const racks = isTall ? [[4, 24], [W - 28, 24]] : [[6, 22], [32, 22], [W - 54, 22], [W - 28, 22]]
+  for (const [x, w] of racks) rack(room, glow, rand, x, Math.round(H * 0.24), w, HY)
+  // one rack is on fire
+  const [fx, fw] = racks[racks.length - 1]
+  for (let k = 0; k < 4; k++) flame(fire, fx + 3 + k * (fw - 6) / 3, Math.round(H * 0.24) + 6, 12 + (k % 2) * 6, k % 2 ? 'fj2' : 'fj')
+  for (let k = 0; k < 5; k++) smoke.px(`${fill('#6a6a70', 0.4)} class="up${1 + (k % 3)}"`, fx + 2 + k * 4, Math.round(H * 0.24) - 16, 5, 5)
+  bg.raw(`<circle cx="${num(fx + fw / 2)}" cy="${num(H * 0.3)}" r="40" fill="url(#fireGlow)" class="pu"/>`)
+  // the alarm light
+  glow.px(`${fill('#ff2a2a')} class="blink"`, W / 2 - 2, 4, 4, 3)
+  // the flash goes in a faint group: the blink animation sets the rect's own opacity to 1
+  bg.raw(`<g opacity="0.07"><rect width="${W}" height="${H}" fill="#ff2a2a" class="blink"/></g>`)
+  // the floor, a desk, a calm monitor and a mug
+  room.px(fill('#14141c'), 0, HY, W, H - HY)
+  const dx = W / 2 - 30
+  desk.px(fill('#3a2a20'), dx, HY - 14, 60, 3)
+  desk.px(fill('#2a1e18'), dx + 3, HY - 11, 2, 11)
+  desk.px(fill('#2a1e18'), dx + 55, HY - 11, 2, 11)
+  desk.px(fill('#2a2a34'), dx + 8, HY - 34, 30, 19)
+  desk.px(fill('#061a0e'), dx + 9.5, HY - 32.5, 27, 15)
+  text(glow, 'ALL', dx + 12, HY - 30, 0.6, fill('#3dff8a'))
+  text(glow, 'SYSTEMS', dx + 12, HY - 26, 0.6, fill('#3dff8a'))
+  text(glow, 'NOMINAL', dx + 12, HY - 22, 0.6, `${fill('#3dff8a')} class="blink"`)
+  desk.px(fill('#3a3a44'), dx + 21, HY - 15, 4, 1.2)
+  desk.px(fill('#f4f4f4'), dx + 44, HY - 20, 6, 6)
+  desk.raw(`<path d="M${dx + 50} ${HY - 18.5}a2 2 0 0 1 0 3.5" stroke="#f4f4f4" stroke-width="0.8" fill="none"/>`)
+  for (const k of [1, 2]) desk.px(`${fill('#d8d8e0', 0.6)} class="up${k}"`, dx + 46 + k, HY - 23, 1, 2)
+  return darkScene(W, H, [bg, room, fire, smoke, desk, glow], [], radial('fireGlow', '#ff7a1a', 0.35))
+}
+
+// ---- Cosy: Night Library, tall shelves, a lamp, an arched window
+function nightLibrary(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 3801 : 3802)
+  const HY = Math.round(H * (isTall ? 0.84 : 0.8))
+  const bg = new Layer(), room = new Layer(), books = new Layer(), lit = new Layer('filter="url(#glow)"'), dust = new Layer()
+  bg.px(fill('#120c0a'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#120c0a'], [1, '#2a1a14']])
+  // the arched window with the moon
+  const wx = W / 2, ww = isTall ? 50 : 60, wy = H * 0.12
+  room.raw(`<path d="M${num(wx - ww / 2)} ${num(wy + 70)}V${num(wy + ww / 2)}a${ww / 2} ${ww / 2} 0 0 1 ${ww} 0V${num(wy + 70)}Z" fill="#14204a" stroke="#4a3020" stroke-width="2"/>`)
+  disc(room, wx + 8, wy + 22, 6, fill('#f4ecd0'))
+  room.px(fill('#4a3020'), wx - 1, wy, 2, 70)
+  // shelves of books on both sides
+  const shelf = (x0, x1) => {
+    room.px(fill('#3a2418'), x0, H * 0.06, x1 - x0, HY - H * 0.06)
+    for (let y = H * 0.06 + 4; y < HY - 4; y += 16) {
+      room.px(fill('#5a3a24'), x0, y + 13, x1 - x0, 2)
+      for (let x = x0 + 2; x < x1 - 3;) {
+        const w = 2 + Math.floor(rand() * 3), h = 8 + Math.floor(rand() * 5)
+        books.px(fill(['#8a2a2a', '#2a4a8a', '#3a6a3a', '#a8782a', '#5a2a6a', '#c8b89a'][Math.floor(rand() * 6)]), x, y + 13 - h, w, h)
+        x += w + 0.5
+      }
+    }
+  }
+  const sw = isTall ? 56 : 96
+  shelf(0, sw)
+  shelf(W - sw, W)
+  // a ladder, a desk and its lamp
+  room.raw(`<path d="M${sw + 4} ${HY}L${sw - 8} ${H * 0.2}M${sw + 12} ${HY}L${sw} ${H * 0.2}" stroke="#6a4a2a" stroke-width="1.4"/>`)
+  room.px(fill('#14100c'), 0, HY, W, H - HY)
+  const dx = W / 2 - 22
+  room.px(fill('#5a3a24'), dx, HY - 14, 44, 3)
+  room.px(fill('#3a2418'), dx + 2, HY - 11, 3, 11)
+  room.px(fill('#3a2418'), dx + 39, HY - 11, 3, 11)
+  room.px(fill('#c8b89a'), dx + 8, HY - 16, 14, 2)
+  room.px(fill('#3a5a3a'), dx + 30, HY - 28, 1.2, 14)
+  lit.px(fill('#ffd27a'), dx + 26, HY - 31, 9, 4)
+  bg.raw(`<circle cx="${dx + 30}" cy="${HY - 22}" r="36" fill="url(#lampWarm)"/>`)
+  for (let k = 0; k < 20; k++) dust.px(`${fill('#ffe8c0', 0.5)} class="tw${1 + (k % 3)}"`, dx - 10 + rand() * 64, HY - 40 + rand() * 30, 0.5, 0.5)
+  return darkScene(W, H, [bg, room, books, lit, dust], [], radial('lampWarm', '#ffc46b', 0.3))
+}
+
+// ---- Cosy: Lo-fi Cafe, rain on the window, a coffee steaming
+function lofiCafe(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 3901 : 3902)
+  const HY = Math.round(H * (isTall ? 0.78 : 0.74))
+  const bg = new Layer(), outside = new Layer(), frame = new Layer(), lit = new Layer('filter="url(#glow)"'), table = new Layer(), wet = new Layer()
+  bg.px(fill('#1a1018'), 0, 0, W, H)
+  // the window: a blurry city in the rain
+  outside.px(fill('#141a2e'), 0, 0, W, HY)
+  for (let k = 0; k < 70; k++) outside.raw(`<circle cx="${num(rand() * W)}" cy="${num(H * 0.2 + rand() * HY * 0.6)}" r="${num(1.5 + rand() * 4)}" fill="${['#ff9a5a', '#ffd27a', '#ff6ab0', '#7fe8ff'][k % 4]}" opacity="${op1(0.15 + rand() * 0.25)}"/>`)
+  rainfall(wet, rand, W, HY, isTall ? 90 : 130)
+  for (let k = 0; k < 30; k++) wet.raw(`<path d="M${num(rand() * W)} ${num(rand() * HY * 0.8)}v${num(3 + rand() * 6)}" stroke="#cfe8ff" stroke-width="0.6" opacity="0.4" stroke-linecap="round"/>`)
+  for (const [x, y, w, h] of [[0, 0, W, 4], [0, HY - 4, W, 4], [W / 2 - 1.5, 0, 3, HY]]) frame.px(fill('#3a2418'), x, y, w, h)
+  // an OPEN sign
+  const sx = isTall ? 12 : 20
+  frame.px(fill('#000', 0.6), sx - 2, 12, 28, 11)
+  text(lit, 'OPEN', sx, 14, 1.2, `${fill('#ff3a8a')} class="fl"`)
+  // the table: coffee, a laptop, a plant
+  table.px(fill('#5a3a24'), 0, HY, W, H - HY)
+  table.px(fill('#6a4a2e'), 0, HY, W, 1.2)
+  const cx = W * (isTall ? 0.3 : 0.36)
+  table.px(fill('#f4ece0'), cx, HY - 9, 9, 9)
+  table.px(fill('#4a2a1a'), cx + 0.8, HY - 8.4, 7.4, 1.4)
+  table.raw(`<path d="M${num(cx + 9)} ${HY - 7}a2.5 2.5 0 0 1 0 4.5" stroke="#f4ece0" stroke-width="1" fill="none"/>`)
+  table.px(fill('#e8dcc8'), cx - 3, HY - 0.6, 15, 0.6)
+  for (const k of [1, 2, 3]) table.px(`${fill('#ffffff', 0.55)} class="up${k}"`, cx + 2 + k * 1.4, HY - 13, 1.2, 2.5)
+  const lx = W * (isTall ? 0.5 : 0.52)
+  table.px(fill('#2a2a34'), lx, HY - 16, 26, 15)
+  table.px(fill('#0a0a14'), lx + 1.5, HY - 14.5, 23, 12)
+  for (let k = 0; k < 5; k++) lit.px(fill(['#ff6ab0', '#7fe8ff', '#ffd27a'][k % 3], 0.8), lx + 3, HY - 13 + k * 2.2, 6 + (k * 7) % 14, 1)
+  table.px(fill('#3a3a44'), lx - 2, HY - 1.2, 30, 1.2)
+  const px = W - (isTall ? 22 : 34)
+  table.px(fill('#c87a4a'), px, HY - 7, 8, 7)
+  for (const [dx, dy, r] of [[4, -11, 4], [1, -14, 3], [7, -14, 3]]) disc(table, px + dx, HY + dy, r, fill('#4aa860'))
+  bg.raw(`<circle cx="${num(cx)}" cy="${HY}" r="30" fill="url(#cafeWarm)"/>`)
+  return darkScene(W, H, [bg, outside, wet, frame, table, lit], [], radial('cafeWarm', '#ffb070', 0.25))
+}
+
+// ---- Cosy: Rooftop Garden, planters, deck chairs and butterflies
+function rooftopGarden(W, H) {
+  const isTall = H > W
+  const rand = rng(isTall ? 4001 : 4002)
+  const HY = Math.round(H * (isTall ? 0.68 : 0.62))
+  const bg = new Layer(), far = new Layer(), deck = new Layer(), plants = new Layer(), flutter = new Layer()
+  bg.px(fill('#bfe4fa'), 0, 0, W, H)
+  band(bg, W, 0, HY, [[0, '#9ad4f8'], [1, '#f0f8fc']])
+  disc(bg, W * 0.82, H * 0.14, 8, fill('#fff4b0'))
+  for (let x = 0; x < W;) { const w = 8 + Math.floor(rand() * 12), top = HY - 14 - Math.floor(rand() * 34); far.px(fill(['#c8d8e8', '#b8cce0', '#d4e0ec'][Math.floor(rand() * 3)]), x, top, w, HY - top); for (let y = top + 3; y < HY - 2; y += 4) far.px(fill('#a8bcd0'), x + 1.5, y, w - 3, 1); x += w + 1 }
+  // the deck
+  for (let y = HY; y < H; y += 4) deck.px(fill(((y - HY) / 4) % 2 ? '#c8a070' : '#d4ac7c'), 0, y, W, 4)
+  deck.px(fill('#8a8a90'), 0, HY - 6, W, 1)
+  for (let x = 0; x < W; x += 6) deck.px(fill('#8a8a90'), x, HY - 6, 0.6, 6)
+  // planters with flowers and a small tree
+  for (const [x, w] of isTall ? [[4, 30], [W - 40, 34]] : [[6, 40], [W - 56, 48], [W * 0.4, 30]]) {
+    plants.px(fill('#7a5a3a'), x, HY + 4, w, 10)
+    plants.px(fill('#5a3a24'), x, HY + 4, w, 1.2)
+    for (let k = 0; k < w / 3; k++) {
+      const fx = x + 1 + k * 3, fh = 4 + rand() * 6
+      plants.px(fill('#3a9a44'), fx + 0.4, HY + 4 - fh, 0.6, fh)
+      disc(plants, fx + 0.7, HY + 3 - fh, 1.4, fill(['#ff5a7a', '#ffd23f', '#c86bff', '#ff8a3a', '#ffffff'][k % 5]))
+    }
+  }
+  // deck chairs and an umbrella
+  const cx = W * (isTall ? 0.42 : 0.52)
+  for (const dx of [0, 20]) { deck.raw(`<path d="M${num(cx + dx)} ${HY + 22}l6 -12l8 0" stroke="#e0442a" stroke-width="2" fill="none"/>`); deck.px(fill('#f4f4f4'), cx + dx + 2, HY + 14, 12, 2) }
+  deck.raw(`<path d="M${num(cx + 2)} ${HY + 2}a14 6 0 0 1 28 0z" fill="#3ab8c8"/>`)
+  deck.px(fill('#6a6a70'), cx + 15.6, HY + 2, 0.8, 18)
+  // butterflies drifting
+  for (const [x, y] of isTall ? [[40, 120], [130, 160]] : [[90, 80], [220, 70], [150, 110]]) {
+    const b = new Layer()
+    b.px(`${fill('#ff8ad8')} class="ra"`, x - 2, y - 1, 2, 2)
+    b.px(`${fill('#ff8ad8')} class="ra"`, x + 0.6, y - 1, 2, 2)
+    b.px(fill('#2a2a2a'), x - 0.2, y - 1, 0.8, 2.6)
+    flutter.raw(`<g class="bo" style="animation-duration:${num(3 + rand() * 3)}s">${b.svg()}</g>`)
+  }
+  return lightScene(W, H, [bg, far, deck, plants, flutter])
+}
+
 // ---------------------------------------------------------------- reactions
 // Drawn over any scene for a few seconds, as SVG pieces in the scene's own
 // coordinates: fireworks when Claude finishes a long task, a red alert when tests fail.
@@ -3747,7 +4619,105 @@ function alert(W, H) {
   return L.svg()
 }
 
+// A rocket lifting off from the bottom of the screen: a git push went through.
+function rocket(W, H) {
+  const L = new Layer()
+  const x = Math.round(W * 0.82)
+  const y = H - 6
+  const r = new Layer()
+  r.raw(`<path d="M${x} ${y - 26}q5 6 5 16v8h-10v-8q0 -10 5 -16z" fill="#f4f4f8"/>`)
+  r.raw(`<circle cx="${x}" cy="${y - 14}" r="2" fill="#3ab8ff"/>`)
+  r.raw(`<path d="M${x - 5} ${y - 6}l-4 6h4zM${x + 5} ${y - 6}l4 6h-4z" fill="#e0242b"/>`)
+  r.raw(`<path d="M${x - 3} ${y - 2}h6l-3 10z" fill="#ffb020"/><path d="M${x - 1.5} ${y - 2}h3l-1.5 6z" fill="#fff3b0"/>`)
+  L.raw(`<g class="rk" shape-rendering="geometricPrecision">${r.svg()}</g>`)
+  for (let k = 0; k < 5; k++) L.raw(`<circle cx="${x - 8 + k * 4}" cy="${y + 2}" r="${3 + (k % 2)}" fill="#e8e8f0" opacity="0.6" class="up${1 + (k % 3)}"/>`)
+  const word = 'PUSHED'
+  L.px(fill('#000', 0.6), x - textWidth(word, 0.8) / 2 - 2, H - 16 - 30, textWidth(word, 0.8) + 4, 7)
+  text(L, word, x - textWidth(word, 0.8) / 2, H - 14.5 - 30, 0.8, fill('#7fe8ff'))
+  return L.svg()
+}
+
+// Confetti falling from the top: a pull request merged.
+function confetti(W, H) {
+  const L = new Layer()
+  const rand = rng(W * 7 + H)
+  const colors = ['#ff3a8a', '#ffd23f', '#3ae8ff', '#3aff8a', '#c86bff', '#ffffff']
+  for (const cls of ['cf1', 'cf2', 'cf3']) {
+    const g = new Layer()
+    for (let i = 0; i < 26; i++) g.px(fill(colors[Math.floor(rand() * colors.length)]), rand() * W, -400 + rand() * 400, 1.2 + rand(), 0.8 + rand() * 0.8)
+    L.raw(`<g class="${cls}">${g.svg()}</g>`)
+  }
+  const word = 'MERGED'
+  L.px(fill('#000', 0.6), W / 2 - textWidth(word, 1) / 2 - 3, 8, textWidth(word, 1) + 6, 9)
+  text(L, word, W / 2 - textWidth(word, 1) / 2, 10, 1, fill('#3aff8a'))
+  return L.svg()
+}
+
+// A night-owl badge: still coding after midnight.
+function owl(W, H) {
+  const L = new Layer()
+  const word = 'NIGHT OWL'
+  const w = textWidth(word, 0.8) + 16
+  const x = W - w - 8
+  L.px(fill('#0a0814', 0.85), x, 8, w, 11)
+  L.px(fill('#c86bff'), x, 8, w, 0.6)
+  L.px(fill('#c86bff'), x, 18.4, w, 0.6)
+  L.raw(`<g class="pu"><circle cx="${x + 6}" cy="13.5" r="3.2" fill="#ffe8a0"/><circle cx="${x + 7.4}" cy="12.6" r="2.8" fill="#0a0814"/></g>`)
+  text(L, word, x + 12, 11.5, 0.8, fill('#e8d8ff'))
+  return L.svg()
+}
+
 // ---------------------------------------------------------------- output
+const META = {
+  'neon-miami': { pack: 'city', alt: 'a pixel-art skyline with palm trees, a striped sunset and supercars on a neon causeway' },
+  'main-stage': { pack: 'music', alt: 'a festival stage with lasers, strobes, CO2 jets, DROP on the LED wall and a crowd' },
+  'dune-sea': { pack: 'desert', alt: 'desert dunes at sunset with a big sun, cacti, a camel caravan and a rolling tumbleweed' },
+  'light-grid': { pack: 'tech', alt: 'a glowing grid world with outlined mountains and light-bikes racing with light trails' },
+  'deep-space': { pack: 'space', alt: 'a ringed planet, a spinning space station and a drifting astronaut above a planet at night' },
+  'dj-booth': { pack: 'music', alt: 'spinning decks, a mixer with bouncing meters, a laptop waveform and an equalizer wall' },
+  'neon-rain': { pack: 'city', alt: 'a rainy neon megacity with glyph signs, a hologram billboard, hover cars and an elevated train' },
+  'thunder-amps': { pack: 'music', alt: 'a metal stage in a storm with lightning, walls of amps, fire jets and a crowd' },
+  'grand-prix': { pack: 'sport', alt: 'a night race under floodlights with start lights, a packed grandstand and open-wheel cars' },
+  'rooftop-cats': { pack: 'pets', alt: 'cats on the rooftops under a big moon, one asleep, one on a chimney and one walking the wall' },
+  'robot-disco': { pack: 'music', alt: 'a robot DJ at the decks under a disco ball, an LED pyramid and a light-up dance floor' },
+  'blocklands-day': { pack: 'games', alt: 'a sunny blocky world with grassy hills, fluffy clouds, trees, a lake and a cabin' },
+  'ai-lab': { pack: 'tech', alt: 'server racks, a neural network lighting up, a training run, a loss curve and a little robot' },
+  'static-stage': { pack: 'music', alt: 'a dark arena with a glitching static screen, a drum riser, decks and spotlights' },
+  'black-hole': { pack: 'space', alt: 'a glowing black hole over an ocean world with a giant wave and a turning ring station' },
+  'loop-room': { pack: 'music', alt: 'a late-night bedroom studio, sampler pads lighting up and ONE MORE LOOP on the wall' },
+  'night-ops': { pack: 'games', alt: 'a night-vision base with a watchtower searchlight, a helicopter, a radar scope and a mission panel' },
+  'dog-park': { pack: 'pets', alt: 'a sunny park with dogs chasing a ball, jumping for a frisbee and napping under a tree' },
+  'stadium-rock': { pack: 'music', alt: 'an open-air stadium at sunset, a big stage rig, a band in silhouette and confetti' },
+  'desert-lab': { pack: 'desert', alt: 'an old camper van under desert stars, glowing flasks on a lab bench and red mesas' },
+  'gargoyle-city': { pack: 'city', alt: 'a gothic city in the rain with a searchlight on the clouds and a caped figure on a ledge' },
+  'blocklands': { pack: 'games', alt: 'a blocky voxel world at night with a full moon, blossom trees, a lit cabin and a floating island' },
+  'portal-garage': { pack: 'tv', alt: 'a sunny garage lab with a swirling green portal, a pegboard of tools and a hovering saucer' },
+  'crayon-town': { pack: 'tv', alt: 'a sunny street of tiled houses, crayon doodles on the wall and a yellow kindergarten bus' },
+  'shadow-office': { pack: 'tv', alt: 'a bright office with a conspiracy board, a TOP SECRET map screen and a moon-landing film set' },
+  'sky-lot': { pack: 'tv', alt: 'three concrete pipes in a vacant lot under towering summer clouds, propeller toys flying' },
+  'shape-games': { pack: 'tv', alt: 'a pastel hall of stair mazes, a circle, triangle and square, and a red and green signal' },
+  'exclusion-zone': { pack: 'tv', alt: 'an abandoned Ferris wheel, a reactor stack, empty blocks and a ticking dosimeter' },
+  'neon-snow': { pack: 'winter', alt: 'a neon city at night under falling snow, fairy lights strung over the street' },
+  'lamp-night': { pack: 'festival', alt: 'rooftops lined with little lamps, a rangoli on the ground, sky lanterns and fireworks' },
+  'aurora': { pack: 'nature', alt: 'northern lights waving over snowy peaks, a still lake and a glowing tent' },
+  'cricket-night': { pack: 'sport', alt: 'a floodlit cricket ground with a striped outfield, a packed stand and a scoreboard' },
+  'monsoon-city': { pack: 'city', alt: 'a rainy seafront curving with streetlights, taxis and umbrellas' },
+  'server-fire': { pack: 'dev', alt: 'a server room with one rack on fire, an alarm flashing and a monitor saying ALL SYSTEMS NOMINAL' },
+  'night-library': { pack: 'cosy', alt: 'tall shelves of books, an arched window with the moon, a ladder and a desk lamp' },
+  'lantern-street': { pack: 'festival', alt: 'red lanterns swaying over a street of shops and a paper dragon dancing by' },
+  'tokyo-night': { pack: 'city', alt: 'a scramble crossing at night, vertical signs, a giant screen and a lattice tower' },
+  'fairy-lights': { pack: 'winter', alt: 'a decorated tree twinkling by a frosty window, gifts on the floor' },
+  'haunted-hill': { pack: 'festival', alt: 'a spooky house on a hill under an orange moon, pumpkins, a little ghost and bats' },
+  'lofi-cafe': { pack: 'cosy', alt: 'rain on a cafe window, a blurry city outside, a coffee steaming beside a laptop' },
+  'rooftop-skyline': { pack: 'city', alt: 'a rooftop water tower over a city at dusk, a stepped spire and a far-off bridge' },
+  'cosy-cabin': { pack: 'winter', alt: 'a log cabin in snowy pines, smoke from the chimney and a snowman' },
+  'coral-reef': { pack: 'nature', alt: 'sunlight rays over a coral reef, schools of fish, a turtle and rising bubbles' },
+  'container-port': { pack: 'dev', alt: 'gantry cranes lifting containers onto a ship in a sunny harbour' },
+  'football-final': { pack: 'sport', alt: 'a sunny football pitch in a cup final, waving flags and a scoreboard' },
+  'git-metro': { pack: 'dev', alt: 'a metro map of branches leaving and merging back into main, a train running' },
+  'rainforest': { pack: 'nature', alt: 'misty rainforest layers, a waterfall, big leaves and parrots flying' },
+  'rooftop-garden': { pack: 'cosy', alt: 'a sunny rooftop of planters and flowers, deck chairs, an umbrella and butterflies' },
+}
 const BUILDERS = {
   'neon-miami': { mode: 'dark', label: 'Neon Miami', sky: C.bg, wide: () => wide(), tall: () => tall() },
   'main-stage': { mode: 'dark', label: 'Main Stage', sky: '#020208', wide: () => mainStage(320, 180), tall: () => mainStage(180, 320) },
@@ -3777,14 +4747,36 @@ const BUILDERS = {
   'sky-lot': { mode: 'light', label: 'Sky Lot', sky: '#5ab4ff', wide: () => skyLot(320, 180), tall: () => skyLot(180, 320) },
   'shape-games': { mode: 'light', label: 'Shape Games', sky: '#fbe8f0', wide: () => shapeGames(320, 180), tall: () => shapeGames(180, 320) },
   'exclusion-zone': { mode: 'light', label: 'Exclusion Zone', sky: '#d8dcd4', wide: () => exclusionZone(320, 180), tall: () => exclusionZone(180, 320) },
+  'neon-snow': { mode: 'dark', label: 'Neon Snow', sky: '#060818', wide: () => neonSnow(320, 180), tall: () => neonSnow(180, 320) },
+  'lamp-night': { mode: 'dark', label: 'Lamp Night', sky: '#0a0618', wide: () => lampNight(320, 180), tall: () => lampNight(180, 320) },
+  'aurora': { mode: 'dark', label: 'Aurora', sky: '#020814', wide: () => aurora(320, 180), tall: () => aurora(180, 320) },
+  'cricket-night': { mode: 'dark', label: 'Cricket Night', sky: '#040818', wide: () => cricketNight(320, 180), tall: () => cricketNight(180, 320) },
+  'monsoon-city': { mode: 'dark', label: 'Monsoon City', sky: '#0a0e1a', wide: () => monsoonCity(320, 180), tall: () => monsoonCity(180, 320) },
+  'server-fire': { mode: 'dark', label: 'Server Fire', sky: '#0a0c12', wide: () => serverFire(320, 180), tall: () => serverFire(180, 320) },
+  'night-library': { mode: 'dark', label: 'Night Library', sky: '#120c0a', wide: () => nightLibrary(320, 180), tall: () => nightLibrary(180, 320) },
+  'lantern-street': { mode: 'dark', label: 'Lantern Street', sky: '#0c0610', wide: () => lanternStreet(320, 180), tall: () => lanternStreet(180, 320) },
+  'tokyo-night': { mode: 'dark', label: 'Tokyo Night', sky: '#070414', wide: () => tokyoNight(320, 180), tall: () => tokyoNight(180, 320) },
+  'fairy-lights': { mode: 'dark', label: 'Fairy Lights', sky: '#140a18', wide: () => fairyLights(320, 180), tall: () => fairyLights(180, 320) },
+  'haunted-hill': { mode: 'dark', label: 'Haunted Hill', sky: '#0e0618', wide: () => hauntedHill(320, 180), tall: () => hauntedHill(180, 320) },
+  'lofi-cafe': { mode: 'dark', label: 'Lo-fi Cafe', sky: '#1a1018', wide: () => lofiCafe(320, 180), tall: () => lofiCafe(180, 320) },
+  'rooftop-skyline': { mode: 'dark', label: 'Rooftop Skyline', sky: '#1a1030', wide: () => rooftopSkyline(320, 180), tall: () => rooftopSkyline(180, 320) },
+  'cosy-cabin': { mode: 'light', label: 'Cosy Cabin', sky: '#b8d8f4', wide: () => cosyCabin(320, 180), tall: () => cosyCabin(180, 320) },
+  'coral-reef': { mode: 'light', label: 'Coral Reef', sky: '#2a9ad8', wide: () => coralReef(320, 180), tall: () => coralReef(180, 320) },
+  'container-port': { mode: 'light', label: 'Container Port', sky: '#a8d8f8', wide: () => containerPort(320, 180), tall: () => containerPort(180, 320) },
+  'football-final': { mode: 'light', label: 'Football Final', sky: '#8ac8f8', wide: () => footballFinal(320, 180), tall: () => footballFinal(180, 320) },
+  'git-metro': { mode: 'light', label: 'Git Metro', sky: '#f8f8f4', wide: () => gitMetro(320, 180), tall: () => gitMetro(180, 320) },
+  'rainforest': { mode: 'light', label: 'Rainforest', sky: '#cfe8d0', wide: () => rainforest(320, 180), tall: () => rainforest(180, 320) },
+  'rooftop-garden': { mode: 'light', label: 'Rooftop Garden', sky: '#bfe4fa', wide: () => rooftopGarden(320, 180), tall: () => rooftopGarden(180, 320) },
 }
+const SIZE_BUDGET = 110_000
 const out = {}
 for (const [name, b] of Object.entries(BUILDERS)) {
-  out[name] = { label: b.label, sky: b.sky, mode: b.mode }
+  out[name] = { label: b.label, sky: b.sky, mode: b.mode, pack: META[name].pack, alt: META[name].alt }
   for (const layout of ['wide', 'tall']) {
     const { W, H, body, defs: extra = '', scan = true } = b[layout]()
     const svg = wrap(W, H, body, true, extra, scan)
-    if (svg.length > 131072) throw new Error(`${name} ${layout} is ${svg.length} characters, over the 131072 an Svg takes`)
+    // a budget well under the 131072 an Svg takes, so a scene stays light to draw
+    if (svg.length > SIZE_BUDGET) throw new Error(`${name} ${layout} is ${svg.length} characters, over the ${SIZE_BUDGET} budget`)
     out[name][layout] = svg
   }
 }
@@ -3809,11 +4801,12 @@ const ts = `// Generated by dev/build-scene.mjs. Do not edit by hand: change the
 ${names.map(n => `import ${ident(n)} from './scenes/${n}'`).join('\n')}
 
 export const STYLE = ${JSON.stringify(STYLE)}
+export const STYLE_LITE = ${JSON.stringify(STYLE_LITE)}
 
 export const SCENE_NAMES = ${JSON.stringify(names)} as const
 export type SceneName = (typeof SCENE_NAMES)[number]
 
-export const SCENES: { readonly [K in SceneName]: { readonly label: string; readonly sky: string; readonly mode: 'dark' | 'light'; readonly wide: string; readonly tall: string } } = {
+export const SCENES: { readonly [K in SceneName]: { readonly label: string; readonly sky: string; readonly mode: 'dark' | 'light'; readonly pack: string; readonly alt: string; readonly wide: string; readonly tall: string } } = {
 ${names.map(n => `  ${JSON.stringify(n)}: ${ident(n)},`).join('\n')}
 }
 
@@ -3821,6 +4814,9 @@ ${names.map(n => `  ${JSON.stringify(n)}: ${ident(n)},`).join('\n')}
 export const REACTIONS = ${JSON.stringify({
   party: { wide: fireworks(320, 180), tall: fireworks(180, 320) },
   alert: { wide: alert(320, 180), tall: alert(180, 320) },
+  rocket: { wide: rocket(320, 180), tall: rocket(180, 320) },
+  confetti: { wide: confetti(320, 180), tall: confetti(180, 320) },
+  owl: { wide: owl(320, 180), tall: owl(180, 320) },
 }, null, 1)} as const
 export type Reaction = keyof typeof REACTIONS
 `
@@ -3831,6 +4827,25 @@ if (process.argv.includes('--preview')) {
     writeFileSync(join(dir, `preview-${name}-wide.svg`), s.wide)
     writeFileSync(join(dir, `preview-${name}-tall.svg`), s.tall)
   }
+}
+if (process.argv.includes('--gallery')) {
+  const dir = process.argv[process.argv.indexOf('--gallery') + 1] ?? join(root, 'gallery')
+  mkdirSync(join(dir, 'scenes'), { recursive: true })
+  const packs = [...new Set(names.map(n => out[n].pack))]
+  let cards = ''
+  for (const pack of packs) {
+    cards += `<h2>${pack}</h2><div class="grid">`
+    for (const n of names.filter(k => out[k].pack === pack)) {
+      writeFileSync(join(dir, 'scenes', `${n}.svg`), out[n].wide)
+      cards += `<figure><img src="scenes/${n}.svg" alt="${out[n].label}: ${out[n].alt}" loading="lazy"><figcaption><b>${out[n].label}</b> <code>${n}</code> <span class="${out[n].mode}">${out[n].mode}</span><br>${out[n].alt}</figcaption></figure>`
+    }
+    cards += '</div>'
+  }
+  writeFileSync(join(dir, 'index.html'), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shell Party gallery</title>
+<style>:root{color-scheme:dark}body{margin:0;background:#08060e;color:#ece8f5;font:15px/1.5 system-ui,sans-serif}header,main{max-width:1200px;margin:0 auto;padding:24px 16px}h1{margin:0;color:#ff7ac6}h2{text-transform:capitalize;color:#7fe8ff;margin:32px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}figure{margin:0;background:#120e1c;border:1px solid #2a2240;border-radius:10px;overflow:hidden}img{display:block;width:100%;aspect-ratio:16/9;background:#000}
+figcaption{padding:10px 12px;font-size:13px;color:#b8b0d8}figcaption b{color:#fff}code{color:#ff7ac6}.light,.dark{font-size:11px;padding:1px 6px;border-radius:99px}.light{background:#fff3c4;color:#3a2a00}.dark{background:#2a2240;color:#cfc8ff}a{color:#7fe8ff}</style></head>
+<body><header><h1>Shell Party</h1><p>${names.length} animated pixel-art scenes for Claude Code. Install: <a href="https://github.com/gaurangg123/claudechatmod">github.com/gaurangg123/claudechatmod</a></p></header><main>${cards}</main></body></html>`)
 }
 if (process.argv.includes('--wallpaper')) {
   // A still scene for a terminal's background image (Windows Terminal and the like).
