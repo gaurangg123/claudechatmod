@@ -1,0 +1,25 @@
+name: Scene idea
+description: Suggest a new scene or pack
+labels: [scene idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: The scene
+      description: What's in it, what moves, and the mood. Describe a mood or a place, not someone else's characters or logos.
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Dark (night, light text)
+        - Light (day, dark text)
+  - type: checkboxes
+    id: original
+    attributes:
+      label: Original art
+      options:
+        - label: The idea doesn't need anyone else's characters, logos or names
+          required: true

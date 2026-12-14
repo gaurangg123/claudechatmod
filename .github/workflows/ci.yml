@@ -25,6 +25,24 @@ jobs:
       - run: node dev/build-scene.mjs
       - name: Generated modules match the commit
         run: git diff --exit-code -- hooks/
+      # The build itself fails a scene over its size budget; this checks every
+      # wide and tall SVG is well-formed and keeps a gallery for reviewers.
+      - name: Every scene is well-formed SVG
+        run: |
+          node dev/build-scene.mjs --preview "$RUNNER_TEMP/preview" --gallery "$RUNNER_TEMP/gallery"
+          python3 - "$RUNNER_TEMP/preview" <<'PY'
+          import pathlib, sys, xml.etree.ElementTree as ET
+          files = sorted(pathlib.Path(sys.argv[1]).glob('preview-*.svg'))
+          assert len(files) >= 96, f'expected 2 layouts x 48 scenes, found {len(files)}'
+          for f in files:
+              ET.parse(f)
+          print(f'{len(files)} SVGs parse')
+          PY
+      - name: Scene gallery for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: scene-gallery
+          path: ${{ runner.temp }}/gallery
 
   plugin:
     name: Validate and test (${{ matrix.os }})
@@ -67,6 +85,17 @@ jobs:
           bash install.sh
           bash install.sh --uninstall
           grep -q '"theme": "dark"' "$CLAUDE_CONFIG_DIR/settings.json"
+      - name: iTerm2 profiles (against this commit's wallpapers)
+        run: |
+          export CLAUDE_CONFIG_DIR="$RUNNER_TEMP/claude2" SHELL_PARTY_ITERM_DIR="$RUNNER_TEMP/iterm" SHELL_PARTY_DATA_DIR="$RUNNER_TEMP/sp-data"
+          export SHELL_PARTY_RAW="file://$GITHUB_WORKSPACE"
+          mkdir -p "$CLAUDE_CONFIG_DIR" "$SHELL_PARTY_ITERM_DIR"
+          bash install.sh
+          python3 -m json.tool "$SHELL_PARTY_ITERM_DIR/DynamicProfiles/shell-party.json" > /dev/null
+          grep -q '"Shell Party Light"' "$SHELL_PARTY_ITERM_DIR/DynamicProfiles/shell-party.json"
+          test -s "$SHELL_PARTY_DATA_DIR/wallpaper.png" && test -s "$SHELL_PARTY_DATA_DIR/wallpaper-light.png"
+          bash install.sh --uninstall
+          test ! -e "$SHELL_PARTY_ITERM_DIR/DynamicProfiles/shell-party.json"
 
   install-windows:
     name: Installer (windows, PowerShell ${{ matrix.shell }})

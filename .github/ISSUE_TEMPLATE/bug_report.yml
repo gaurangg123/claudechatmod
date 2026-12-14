@@ -1,0 +1,34 @@
+name: Bug report
+description: Something doesn't work or doesn't look right
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Claude desktop app
+        - Windows Terminal
+        - PowerShell console
+        - macOS Terminal or iTerm2
+        - Linux terminal
+        - The installer
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of /party-shell
+      description: Type /party-shell in Claude Code and paste the last three lines.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Claude Code version
+      placeholder: claude --version
