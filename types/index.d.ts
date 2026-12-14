@@ -7,8 +7,8 @@ export type ShellPartyPrefs = {
   backdrop: boolean
   /** The pixel skyline band above the prompt (terminal). */
   band: boolean
-  /** Moving cars, rain, clouds and blinking lights in the scenes. */
-  motion: boolean
+  /** full: everything moves; lite: no glow or twinkling lights, for laptops; off: a still picture. */
+  motion: 'full' | 'lite' | 'off'
   /** The scene on show while the slideshow is off. */
   scene: string
   /** Rotate through the scenes on a timer. */
@@ -17,20 +17,33 @@ export type ShellPartyPrefs = {
   minutes: number
   /** Shifts the slideshow's clock-based order, so /party-shell next and /party-shell scene take effect. */
   offset: number
-  /** Fireworks when a long task finishes, a red alert when tests fail. */
+  /** Fireworks, test alerts, rockets, confetti and the night-owl badge. */
   reactions: boolean
-  /** Which scenes the slideshow shows, and the text palette and glass that suit them. */
-  mode: 'dark' | 'light'
+  /** dark or light scenes with a text palette to match; auto follows the local clock. */
+  mode: 'dark' | 'light' | 'auto'
+  /** The slideshow's scenes: all, favorites, or one pack (music, city, winter, ...). */
+  playlist: string
+  /** Scene names starred with /party-shell favorite. */
+  favorites: string[]
+  /** Minutes without a prompt before the animation pauses; 0 never pauses. */
+  idle: number
+  /** A short chiptune with fireworks, rockets and confetti, where the app can play sound. */
+  sound: boolean
 }
+
+/** A reaction drawn over the scene for a few seconds. */
+export type ShellPartyReaction = 'party' | 'alert' | 'rocket' | 'confetti' | 'owl'
 
 /** What the backdrop draws now; a change redraws the picture alone. */
 export type ShellPartyView = {
   scene: string
   /** A reaction drawn over the scene until `until` (ms since the epoch). */
-  reaction?: 'party' | 'alert'
+  reaction?: ShellPartyReaction
   until?: number
   /** Fade the scene in: true right after the scene changed. */
   fade: boolean
+  /** The animation is paused: nobody has typed for `idle` minutes. */
+  paused?: boolean
 }
 
 declare module 'claude-code' {

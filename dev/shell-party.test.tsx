@@ -67,8 +67,7 @@ test('desktop and mobile draw every scene as an animated Svg', async ($, on) => 
   mock.store(on)
   mock.clock(on)
   for (const scene of [
-    'neon-miami', 'main-stage', 'dune-sea', 'light-grid', 'deep-space', 'dj-booth', 'neon-rain', 'thunder-amps', 'grand-prix', 'rooftop-cats', 'robot-disco', 'blocklands-day', 'ai-lab', 'static-stage', 'black-hole', 'loop-room', 'night-ops', 'dog-park', 'stadium-rock', 'desert-lab', 'gargoyle-city', 'blocklands',
-    'portal-garage', 'crayon-town', 'shadow-office', 'sky-lot', 'shape-games', 'exclusion-zone',
+    'neon-miami', 'main-stage', 'dune-sea', 'light-grid', 'deep-space', 'dj-booth', 'neon-rain', 'thunder-amps', 'grand-prix', 'rooftop-cats', 'robot-disco', 'blocklands-day', 'ai-lab', 'static-stage', 'black-hole', 'loop-room', 'night-ops', 'dog-park', 'stadium-rock', 'desert-lab', 'gargoyle-city', 'blocklands', 'portal-garage', 'crayon-town', 'shadow-office', 'sky-lot', 'shape-games', 'exclusion-zone', 'neon-snow', 'lamp-night', 'aurora', 'cricket-night', 'monsoon-city', 'server-fire', 'night-library', 'lantern-street', 'tokyo-night', 'fairy-lights', 'haunted-hill', 'lofi-cafe', 'rooftop-skyline', 'cosy-cabin', 'coral-reef', 'container-port', 'football-final', 'git-metro', 'rainforest', 'rooftop-garden',
   ]) {
     for (const surface of ['desktop', 'mobile'] as const) {
       const ui = await $.ui.mount({ ...backdrop, surface, props: { ...backdrop.props, scene } })
@@ -192,4 +191,65 @@ test('/party-shell band off removes the band, and it stays off', async ($, on) =
   const again = await $.ui.mount({ ...band, surface: 'terminal' })
   expect(await again.find({ type: 'Raster' })).toBeUndefined()
   await again.unmount()
+})
+
+test('motion lite drops the glow and stops the twinkles; motion off draws a still picture', async ($, on) => {
+  mock.store(on)
+  mock.clock(on)
+  await start($, on)
+  expect((await drawn($)).source).toContain('filter="url(#glow)"')
+  expect(JSON.stringify(await run($, 'motion lite'))).toContain('lite')
+  const lite = (await drawn($)).source
+  expect(lite).not.toContain('filter="url(#glow)"')
+  expect(lite).toContain('animation:none!important')
+  await run($, 'motion off')
+  expect((await drawn($)).source).not.toContain('<style>')
+})
+
+test('the animation pauses after the idle minutes and wakes when a turn ends', async ($, on) => {
+  mock.store(on)
+  const clock = mock.clock(on, { now: 0 })
+  on('turn.complete', (_, e) => ({ text: e.answer }))
+  await start($, on)
+  await run($, 'slideshow off')
+  expect((await drawn($)).source).toContain('<style>')
+  await clock.advance(6 * 60_000)
+  expect((await drawn($)).source).not.toContain('<style>')
+  await $.turn.complete({ answer: 'Done.', durationMs: 1_000, isAborted: false, turnId: 't9', reason: 'answer' })
+  expect((await drawn($)).source).toContain('<style>')
+})
+
+test('auto mode is light by day and switches to dark at night', async ($, on) => {
+  mock.store(on)
+  // just before 19:00 local time, when auto mode turns to dark
+  const evening = new Date(2026, 0, 5, 18, 58, 0).getTime()
+  const clock = mock.clock(on, { now: evening })
+  const sets = await start($, on)
+  expect(JSON.stringify(await run($, 'mode auto'))).toContain('Auto mode')
+  expect(JSON.stringify(sets[sets.length - 1])).toContain('#1b1530')
+  await run($, 'idle off')
+  await clock.advance(3 * 60_000)
+  expect(JSON.stringify(sets[sets.length - 1])).toContain('#f6f2ff')
+})
+
+test('a playlist narrows the slideshow, and favorites make a playlist of their own', async ($, on) => {
+  mock.store(on)
+  mock.clock(on)
+  await start($, on)
+  expect(JSON.stringify(await run($, 'playlist music'))).toContain('Playlist music')
+  expect((await drawn($)).alt).toContain('Main Stage')
+  expect(JSON.stringify(await run($, 'favorite'))).toContain('Starred Main Stage')
+  expect(JSON.stringify(await run($, 'playlist favorites'))).toContain('1 scene')
+  expect(JSON.stringify(await run($, 'scenes'))).toContain('main-stage (fav)')
+})
+
+test('a git push launches a rocket and a merged pull request rains confetti', async ($, on) => {
+  mock.store(on)
+  mock.clock(on, { now: 0 })
+  on('tool.call', () => ({ result: {}, text: 'ok' }) as never)
+  await start($, on)
+  await $.tool.call({ tool: 'Bash', command: 'git push origin main' })
+  expect((await drawn($)).source).toContain('class="rk"')
+  await $.tool.call({ tool: 'Bash', command: 'gh pr merge 12 --squash' })
+  expect((await drawn($)).source).toContain('class="cf1"')
 })
