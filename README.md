@@ -121,28 +121,35 @@ Then pick the theme with `/theme` → **Shell Party**.
 ## 🐱 Meet Chai
 
 ```
-✦ (=◕ω◕=)~ ✧  Chai · watching...
+    /\_____/\
+   (  ◕   ◕  )      Chai
+   =\   ω   /=      · watching...
+    /  ---  \
+   (__|   |__)~~    Debugging 7 · Chaos 9 · Naps 10
 ```
 
-Chai is a small animated cat that lives in your status line, under the prompt. It shimmers in
-neon purple, blue or green, blinks and wags its tail, and it notices what you're doing:
+Chai is an animated cat that lives in your status line, five lines tall. It glows in neon purple,
+blue or green, blinks, swishes its tail, twitches its ears, yawns and stretches, and it notices what
+you're doing:
 
 | When | Chai |
 | --- | --- |
-| Claude is working | its eyes dart `◐ ◑` and it's *watching...* |
-| A turn finishes, or you pet it | `(=^ω^=)` with hearts, *purr* |
-| A shell command fails | `(=°□°=)`, *uh oh* |
-| Nobody has typed for 5 minutes | `(=-ω-=)~ zZz`, *napping* |
+| Claude is working | its eyes dart `◐ ◑`, paws tapping: *watching...* |
+| A turn finishes, or you pet it | kneading paws and floating hearts: *purr*, and a remark when petted |
+| A shell command fails | ears flat, a sweat drop: *uh oh* |
+| Nobody has typed for 5 minutes | it curls up asleep, Z's rising: *napping* |
 
 | Command | What it does |
 | --- | --- |
 | `/chai purple` \| `blue` \| `green` \| `cycle` | Pick Chai's glow (cycle moves through all three) |
-| `/chai pet` | Hearts and a purr |
+| `/chai big` \| `/chai small` | The five-line cat (the default), or one line |
+| `/chai pet` | Hearts, a purr and a remark |
 | `/chai nap` \| `/chai wake` | Send Chai to sleep, or wake it up |
 | `/chai hide` \| `/chai show` | Tuck Chai away, or bring it back |
 
 In a terminal, Chai sits in the status line (Claude Code 2.1.345 or later; older versions and the
-desktop app show it in a one-line band above the prompt). The installer adds Chai with Shell
+desktop app show it in a band above the prompt, where it bobs over a glowing ground line). Where
+five rows don't fit, it shrinks to one line by itself. The installer adds Chai with Shell
 Party; to add or remove it on its own:
 
 ```

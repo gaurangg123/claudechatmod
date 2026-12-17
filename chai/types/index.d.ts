@@ -4,10 +4,15 @@
 /** The neon colour family Chai glows in; cycle moves through all three. */
 export type ChaiPalette = 'purple' | 'blue' | 'green' | 'cycle'
 
+/** big: the five-line cat; small: one line. */
+export type ChaiSize = 'big' | 'small'
+
 export type ChaiPrefs = {
   palette: ChaiPalette
   /** false hides Chai until /chai show. */
   show: boolean
+  /** Absent in prefs saved before 1.1, which read as big. */
+  size?: ChaiSize
 }
 
 /** awake: blinks and wags; happy: hearts after a turn or a pet; worried: a shell command failed; nap: idle a while. */

@@ -1,7 +1,7 @@
 {
   "name": "chai",
-  "version": "1.0.0",
-  "description": "Chai, a neon terminal cat in your status line: purple, blue or green shimmer, blinks, wags, naps and reacts to your work.",
+  "version": "1.1.0",
+  "description": "Chai, a neon terminal cat in your status line: five lines tall, it blinks, wags, kneads, yawns, naps and reacts to your work, in purple, blue or green.",
   "author": { "name": "gaurangg123", "url": "https://github.com/gaurangg123" },
   "homepage": "https://github.com/gaurangg123/claudechatmod/tree/main/chai",
   "repository": "https://github.com/gaurangg123/claudechatmod",
