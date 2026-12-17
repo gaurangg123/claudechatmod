@@ -6,15 +6,27 @@
 
 **Animated pixel-art worlds behind your chat, in dark and light mode. Fireworks when Claude finishes a big task.**
 
-[![CI](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml/badge.svg)](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml) [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-ff2d95?style=for-the-badge)](https://claude.com/claude-code) [![Scenes](https://img.shields.io/badge/scenes-48-00e5ff?style=for-the-badge)](#-scenes) [![Release](https://img.shields.io/badge/release-v1.4.0-3dff8a?style=for-the-badge)](https://github.com/gaurangg123/claudechatmod/releases) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-9b4dff?style=for-the-badge)](LICENSE) [![Install](https://img.shields.io/badge/install-one%20command-ffd23f?style=for-the-badge)](#-install-in-one-command)
+[![CI](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml/badge.svg)](https://github.com/gaurangg123/claudechatmod/actions/workflows/ci.yml) [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-ff2d95?style=for-the-badge)](https://claude.com/claude-code) [![Scenes](https://img.shields.io/badge/scenes-48-00e5ff?style=for-the-badge)](#-scenes) [![Release](https://img.shields.io/badge/release-v1.5.0-3dff8a?style=for-the-badge)](https://github.com/gaurangg123/claudechatmod/releases) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-9b4dff?style=for-the-badge)](LICENSE) [![Install](https://img.shields.io/badge/install-one%20command-ffd23f?style=for-the-badge)](#-install-in-one-command)
 
-[What's new](#-whats-new-in-14) • [Gallery](https://gaurangg123.github.io/claudechatmod/) • [Install](#-install-in-one-command) • [Scenes](#-scenes) • [Commands](#-commands) • [Reactions](#-reactions) • [Where it works](#-where-it-works) • [Troubleshooting](#-troubleshooting) • [Make your own scene](#-make-your-own-scene)
+[What's new](#-whats-new-in-15) • [Meet Chai](#-meet-chai) • [Gallery](https://gaurangg123.github.io/claudechatmod/) • [Install](#-install-in-one-command) • [Scenes](#-scenes) • [Commands](#-commands) • [Reactions](#-reactions) • [Where it works](#-where-it-works) • [Troubleshooting](#-troubleshooting) • [Make your own scene](#-make-your-own-scene)
 
 </div>
 
 ---
 
-## 🆕 What's new in 1.4
+## 🆕 What's new in 1.5
+
+- **Meet [Chai](#-meet-chai)**, a neon cat that lives in your status line. It blinks, naps, purrs
+  when Claude finishes and looks worried when a command fails. The installer adds it with
+  Shell Party; set `SHELL_PARTY_NO_CHAI=1` to leave it out.
+- The repository is now a marketplace of two plugins, `shell-party` and `chai`, each in its own
+  folder.
+
+Already installed? Run the install command again to update; it's safe to repeat.
+
+<details>
+<summary><b>What came in 1.4</b></summary>
+
 
 - **20 new scenes in 7 packs**: winter, festivals, sport, cities, nature, developer jokes and cosy
   corners. That's 48 scenes in all.
@@ -26,8 +38,9 @@
   and a daily streak, with an optional chiptune.
 - **More terminals**: a light Windows Terminal profile and iTerm2 profiles on macOS.
 
-Already installed? Run the install command again to update; it's safe to repeat.
-[Full release notes](https://github.com/gaurangg123/claudechatmod/releases/latest).
+[All release notes](https://github.com/gaurangg123/claudechatmod/releases).
+
+</details>
 
 ## ✨ What you get
 
@@ -50,6 +63,7 @@ Already installed? Run the install command again to update; it's safe to repeat.
   **Windows Terminal** profile (dark and light) that the installer sets up, plus iTerm2 profiles on
   macOS.
 - **One `/party-shell` command** to change all of it.
+- **Chai**, a neon cat in your status line that keeps you company (`/chai`).
 
 <br clear="right">
 
@@ -104,6 +118,40 @@ Then pick the theme with `/theme` → **Shell Party**.
 
 </details>
 
+## 🐱 Meet Chai
+
+```
+✦ (=◕ω◕=)~ ✧  Chai · watching...
+```
+
+Chai is a small animated cat that lives in your status line, under the prompt. It shimmers in
+neon purple, blue or green, blinks and wags its tail, and it notices what you're doing:
+
+| When | Chai |
+| --- | --- |
+| Claude is working | its eyes dart `◐ ◑` and it's *watching...* |
+| A turn finishes, or you pet it | `(=^ω^=)` with hearts, *purr* |
+| A shell command fails | `(=°□°=)`, *uh oh* |
+| Nobody has typed for 5 minutes | `(=-ω-=)~ zZz`, *napping* |
+
+| Command | What it does |
+| --- | --- |
+| `/chai purple` \| `blue` \| `green` \| `cycle` | Pick Chai's glow (cycle moves through all three) |
+| `/chai pet` | Hearts and a purr |
+| `/chai nap` \| `/chai wake` | Send Chai to sleep, or wake it up |
+| `/chai hide` \| `/chai show` | Tuck Chai away, or bring it back |
+
+In a terminal, Chai sits in the status line (Claude Code 2.1.345 or later; older versions and the
+desktop app show it in a one-line band above the prompt). The installer adds Chai with Shell
+Party; to add or remove it on its own:
+
+```
+/plugin install chai --marketplace gaurangg123/claudechatmod
+/plugin uninstall chai@claudechatmod
+```
+
+More in [chai/README.md](chai/README.md).
+
 ## 🎨 Scenes
 
 **[See every scene move in the gallery](https://gaurangg123.github.io/claudechatmod/).**
@@ -112,7 +160,7 @@ A new scene fades in every minute. Dark mode (the default) rotates through the n
 `/party-shell mode light` rotates through the bright ones, and `/party-shell mode auto` follows the
 clock. Narrow it to one pack with `/party-shell playlist <pack>`, or jump to any scene with
 `/party-shell scene <name>` (the mode follows it). `/party-shell scenes` lists them all. All of the
-art is original, drawn from code in [dev/build-scene.mjs](dev/build-scene.mjs).
+art is original, drawn from code in [shell-party/dev/build-scene.mjs](shell-party/dev/build-scene.mjs).
 
 ### ☀️ Light mode
 
@@ -302,6 +350,7 @@ Turn them off with `/party-shell reactions off`.
 | **Windows Terminal** | ✅ Shell Party and Shell Party Light profiles with animated backgrounds |
 | **iTerm2** (macOS) | ✅ Shell Party and Shell Party Light profiles with a wallpaper (iTerm2 can't animate one) |
 | **Any terminal** (PowerShell, macOS Terminal, iTerm2, Linux) | ✅ Neon colors and the pixel skyline above the prompt |
+| **Chai's status line** | ✅ Terminals on Claude Code 2.1.345 or later; elsewhere a band above the prompt |
 | **Cloud sessions** (claude.ai/code) | ⚠️ Only with the project settings below |
 | **Other AI tools** (Codex, Cursor…) | ❌ It's a Claude Code plugin, so it runs only in Claude Code |
 
@@ -385,16 +434,16 @@ Every scene is drawn from code, so you can change one or add your own.
 
 ```mermaid
 flowchart LR
-  A["dev/build-scene.mjs<br/>draws each scene as pixel art"] -->|node dev/build-scene.mjs| B["hooks/scenes/*.ts<br/>one SVG module per scene"]
-  B --> C["hooks/register.tsx<br/>slideshow, reactions, /party-shell"]
+  A["shell-party/dev/build-scene.mjs<br/>draws each scene as pixel art"] -->|node shell-party/dev/build-scene.mjs| B["shell-party/hooks/scenes/*.ts<br/>one SVG module per scene"]
+  B --> C["shell-party/hooks/register.tsx<br/>slideshow, reactions, /party-shell"]
   C --> D["Claude desktop app<br/>draws the scene behind the chat"]
 ```
 
-1. Write a function in [dev/build-scene.mjs](dev/build-scene.mjs) that draws your scene for any
+1. Write a function in [shell-party/dev/build-scene.mjs](shell-party/dev/build-scene.mjs) that draws your scene for any
    width and height (see `dogs()` or `space()` for a short example), and add it to `BUILDERS`.
-2. Add a one-line description to `ALT` in [hooks/register.tsx](hooks/register.tsx).
-3. Run `node dev/build-scene.mjs --preview <folder>` and open the SVGs it saves in a browser.
-4. Run the tests: `claude plugin test .`
+2. Add its pack and a one-line description to `META` in the same file.
+3. Run `node shell-party/dev/build-scene.mjs --gallery <folder>` and open `index.html` in a browser.
+4. Run the tests: `claude plugin test shell-party`
 
 Pull requests with new scenes are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) has a scene
 template and the checklist. Please keep them original art, with no logos or characters from games,
@@ -404,17 +453,19 @@ films or shows.
 <summary><b>What's in this repository</b></summary>
 
 ```
-.claude-plugin/     plugin and marketplace manifests
-hooks/
-  register.tsx      the theme: backdrop, slideshow, reactions, /party-shell
-  band.ts           the pixel skyline above the terminal prompt
-  scene.ts          the list of scenes (generated)
-  scenes/           one generated module per scene
-themes/             Claude Code terminal colors
+.claude-plugin/     the marketplace: lists the two plugins below
+shell-party/        the Shell Party plugin
+  hooks/
+    register.tsx    the theme: backdrop, slideshow, reactions, /party-shell
+    band.ts         the pixel skyline above the terminal prompt
+    scene.ts        the list of scenes (generated)
+    scenes/         one generated module per scene
+  themes/           Claude Code terminal colors
+  sounds/           the reactions' chiptune
+  types/            the plugin's state types
+  dev/              the scene builder (build-scene.mjs) and the tests
+chai/               the Chai plugin: the status-line cat, its types and tests
 terminal/           Windows Terminal backgrounds and iTerm2 wallpapers
-sounds/             the reactions' chiptune
-types/              the plugin's state types
-dev/                the scene builder (build-scene.mjs) and the tests
 screenshots/        the pictures and the demo in this README
 install.ps1         one-line installer for Windows
 install.sh          one-line installer for macOS and Linux
