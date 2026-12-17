@@ -9,6 +9,6 @@
 ## Checklist
 
 - [ ] Original art: no characters, faces, logos, names or costumes from anyone else's work
-- [ ] `node dev/build-scene.mjs` run, and the generated `hooks/` files committed
-- [ ] `claude plugin validate .` and `claude plugin test .` pass
-- [ ] New scenes added to the list in `dev/shell-party.test.tsx`
+- [ ] `node shell-party/dev/build-scene.mjs` run, and the generated `shell-party/hooks/` files committed
+- [ ] `claude plugin validate` and `claude plugin test` pass for `shell-party` and `chai`
+- [ ] New scenes added to the list in `shell-party/dev/shell-party.test.tsx`

@@ -11,7 +11,7 @@ permissions:
 
 env:
   # Pinned so every run checks against the same engine; bump deliberately.
-  CLAUDE_CODE_VERSION: 2.1.332
+  CLAUDE_CODE_VERSION: 2.1.351
 
 jobs:
   scenes:
@@ -22,14 +22,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: node dev/build-scene.mjs
+      - run: node shell-party/dev/build-scene.mjs
       - name: Generated modules match the commit
-        run: git diff --exit-code -- hooks/
+        run: git diff --exit-code -- shell-party/hooks/
       # The build itself fails a scene over its size budget; this checks every
       # wide and tall SVG is well-formed and keeps a gallery for reviewers.
       - name: Every scene is well-formed SVG
         run: |
-          node dev/build-scene.mjs --preview "$RUNNER_TEMP/preview" --gallery "$RUNNER_TEMP/gallery"
+          node shell-party/dev/build-scene.mjs --preview "$RUNNER_TEMP/preview" --gallery "$RUNNER_TEMP/gallery"
           python3 - "$RUNNER_TEMP/preview" <<'PY'
           import pathlib, sys, xml.etree.ElementTree as ET
           files = sorted(pathlib.Path(sys.argv[1]).glob('preview-*.svg'))
@@ -45,11 +45,12 @@ jobs:
           path: ${{ runner.temp }}/gallery
 
   plugin:
-    name: Validate and test (${{ matrix.os }})
+    name: Validate and test (${{ matrix.plugin }}, ${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        plugin: [shell-party, chai]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -57,8 +58,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install -g @anthropic-ai/claude-code@${{ env.CLAUDE_CODE_VERSION }}
-      - run: claude plugin validate .
-      - run: claude plugin test .
+      - run: claude plugin validate ${{ matrix.plugin }}
+      - run: claude plugin test ${{ matrix.plugin }}
 
   install-posix:
     name: Installer (${{ matrix.os }})
@@ -76,17 +77,22 @@ jobs:
       - run: npm install -g @anthropic-ai/claude-code@${{ env.CLAUDE_CODE_VERSION }}
       - name: Install, install again, uninstall
         run: |
+          # install this commit's plugins, not the published ones
+          export SHELL_PARTY_MARKETPLACE="$GITHUB_WORKSPACE"
           export CLAUDE_CONFIG_DIR="$RUNNER_TEMP/claude"
           mkdir -p "$CLAUDE_CONFIG_DIR"
           echo '{"theme":"dark"}' > "$CLAUDE_CONFIG_DIR/settings.json"
           bash -n install.sh
           bash install.sh
           grep -q '"custom:shell-party:shell-party"' "$CLAUDE_CONFIG_DIR/settings.json"
+          grep -q '"chai@claudechatmod": true' "$CLAUDE_CONFIG_DIR/settings.json"
           bash install.sh
           bash install.sh --uninstall
           grep -q '"theme": "dark"' "$CLAUDE_CONFIG_DIR/settings.json"
+          ! grep -q '"chai@claudechatmod": true' "$CLAUDE_CONFIG_DIR/settings.json"
       - name: iTerm2 profiles (against this commit's wallpapers)
         run: |
+          export SHELL_PARTY_MARKETPLACE="$GITHUB_WORKSPACE" SHELL_PARTY_NO_CHAI=1
           export CLAUDE_CONFIG_DIR="$RUNNER_TEMP/claude2" SHELL_PARTY_ITERM_DIR="$RUNNER_TEMP/iterm" SHELL_PARTY_DATA_DIR="$RUNNER_TEMP/sp-data"
           export SHELL_PARTY_RAW="file://$GITHUB_WORKSPACE"
           mkdir -p "$CLAUDE_CONFIG_DIR" "$SHELL_PARTY_ITERM_DIR"
@@ -119,11 +125,17 @@ jobs:
           $errors = $null
           [System.Management.Automation.Language.Parser]::ParseFile("$PWD\install.ps1", [ref]$null, [ref]$errors) | Out-Null
           if ($errors) { $errors; exit 1 }
+          # install this commit's plugins, not the published ones
+          $env:SHELL_PARTY_MARKETPLACE = "$env:GITHUB_WORKSPACE"
           $env:CLAUDE_CONFIG_DIR = "$env:RUNNER_TEMP\claude"
           New-Item -ItemType Directory -Force $env:CLAUDE_CONFIG_DIR | Out-Null
           Set-Content "$env:CLAUDE_CONFIG_DIR\settings.json" '{"theme":"dark"}'
           .\install.ps1
-          if ((Get-Content "$env:CLAUDE_CONFIG_DIR\settings.json" -Raw | ConvertFrom-Json).theme -ne 'custom:shell-party:shell-party') { exit 1 }
+          $cfg = Get-Content "$env:CLAUDE_CONFIG_DIR\settings.json" -Raw | ConvertFrom-Json
+          if ($cfg.theme -ne 'custom:shell-party:shell-party') { exit 1 }
+          if ($cfg.enabledPlugins.'chai@claudechatmod' -ne $true) { 'Chai was not installed'; exit 1 }
           .\install.ps1
           .\install.ps1 -Uninstall
-          if ((Get-Content "$env:CLAUDE_CONFIG_DIR\settings.json" -Raw | ConvertFrom-Json).theme -ne 'dark') { exit 1 }
+          $cfg = Get-Content "$env:CLAUDE_CONFIG_DIR\settings.json" -Raw | ConvertFrom-Json
+          if ($cfg.theme -ne 'dark') { exit 1 }
+          if ($cfg.enabledPlugins.'chai@claudechatmod' -eq $true) { 'Chai was not removed'; exit 1 }

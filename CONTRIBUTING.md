@@ -12,7 +12,7 @@ requests that copy someone else's art or trademarks will be closed.
 
 ## Add a scene in five steps
 
-1. **Draw it.** Add a function to [dev/build-scene.mjs](dev/build-scene.mjs) that takes a width and
+1. **Draw it.** Add a function to [shell-party/dev/build-scene.mjs](shell-party/dev/build-scene.mjs) that takes a width and
    a height and returns the scene. Start from the template below, or copy a short scene such as
    `lofiCafe()` or `rooftopGarden()`.
 2. **Register it.** Add a line to `BUILDERS` (its mode and the color behind it) and to `META` (its
@@ -20,14 +20,14 @@ requests that copy someone else's art or trademarks will be closed.
 3. **Build and look.** Run:
 
    ```bash
-   node dev/build-scene.mjs --preview ./preview --gallery ./gallery
+   node shell-party/dev/build-scene.mjs --preview ./preview --gallery ./gallery
    ```
 
    Open `gallery/index.html` in a browser to see every scene move. Check both the wide (desktop)
    and tall (phone) layouts in `preview/`.
-4. **Test.** Add your scene's name to the list in `dev/shell-party.test.tsx`, then run
-   `claude plugin test .` and `claude plugin validate .`.
-5. **Commit the generated files too** (`hooks/scene.ts` and `hooks/scenes/`). CI rebuilds them and
+4. **Test.** Add your scene's name to the list in `shell-party/dev/shell-party.test.tsx`, then run
+   `claude plugin test shell-party` and `claude plugin validate shell-party`.
+5. **Commit the generated files too** (`shell-party/hooks/scene.ts` and `shell-party/hooks/scenes/`). CI rebuilds them and
    fails if they don't match byte for byte.
 
 ### Scene template
@@ -67,8 +67,11 @@ function myScene(W, H) {
 
 ## Other changes
 
-- The theme's behaviour lives in [hooks/register.tsx](hooks/register.tsx); its state types are in
-  [types/index.d.ts](types/index.d.ts). Add a test for any behaviour you change.
+- The theme's behaviour lives in [shell-party/hooks/register.tsx](shell-party/hooks/register.tsx); its
+  state types are in [shell-party/types/index.d.ts](shell-party/types/index.d.ts). Add a test for any
+  behaviour you change.
+- Chai, the status-line cat, is its own plugin in [chai/](chai/), with its tests in
+  `chai/dev/chai.test.tsx` (`claude plugin test chai`).
 - Installers: [install.ps1](install.ps1) and [install.sh](install.sh) must stay safe to re-run and
   fully undo with `-Uninstall` / `--uninstall`. CI runs both end to end on Windows, macOS and Linux.
 
