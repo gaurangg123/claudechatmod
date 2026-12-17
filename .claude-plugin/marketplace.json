@@ -1,12 +1,17 @@
 {
   "name": "claudechatmod",
-  "description": "Shell Party: an animated pixel-art theme for Claude Code",
+  "description": "Shell Party and Chai: an animated pixel-art theme and a neon terminal cat for Claude Code",
   "owner": { "name": "gaurangg123", "url": "https://github.com/gaurangg123" },
   "plugins": [
     {
       "name": "shell-party",
-      "source": "./",
+      "source": "./shell-party",
       "description": "Shell Party: 48 animated pixel-art scenes (dark and light) behind your Claude Code chat, with reactions, neon text and a terminal skyline"
+    },
+    {
+      "name": "chai",
+      "source": "./chai",
+      "description": "Chai: a neon, animated terminal cat in your status line that blinks, naps and reacts to your work"
     }
   ]
 }

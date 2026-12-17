@@ -4,7 +4,8 @@
 #   Uninstall:          & ([scriptblock]::Create((irm https://raw.githubusercontent.com/gaurangg123/claudechatmod/main/install.ps1))) -Uninstall
 #
 # What it changes, and nothing else:
-#   1. Installs (or updates) the shell-party plugin for your Claude Code user.
+#   1. Installs (or updates) the shell-party plugin, and Chai the status-line cat,
+#      for your Claude Code user. Set SHELL_PARTY_NO_CHAI=1 to leave Chai out.
 #   2. Sets "theme" in Claude Code's settings.json, keeping every other key.
 #   3. If Windows Terminal is installed, adds two color schemes and two
 #      separate profiles, "Shell Party" (dark) and "Shell Party Light", each with
@@ -18,8 +19,11 @@ param([switch]$Uninstall)
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 $Repo = 'gaurangg123/claudechatmod'
+# Where the plugins come from; a local path works too (for testing and forks).
+$Marketplace = if ($env:SHELL_PARTY_MARKETPLACE) { $env:SHELL_PARTY_MARKETPLACE } else { $Repo }
 $Raw = if ($env:SHELL_PARTY_RAW) { $env:SHELL_PARTY_RAW } else { "https://raw.githubusercontent.com/$Repo/main" }
 $Plugin = 'shell-party@claudechatmod'
+$Chai = 'chai@claudechatmod'
 $Theme = 'custom:shell-party:shell-party'
 $DataDir = Join-Path $env:LOCALAPPDATA 'ShellParty'
 $Utf8 = New-Object Text.UTF8Encoding $false
@@ -122,6 +126,7 @@ $Settings = Join-Path $ConfigDir 'settings.json'
 if ($Uninstall) {
     Say 'Removing the plugin...' Cyan
     & claude plugin uninstall $Plugin 2>$null | Out-Null
+    & claude plugin uninstall $Chai 2>$null | Out-Null
     try {
         $json = Read-Json $Settings
         if ($json -and $json.theme -eq $Theme) {
@@ -161,11 +166,19 @@ if ($listed -match [regex]::Escape($Plugin)) {
     & claude plugin marketplace update claudechatmod 2>$null | Out-Null
     & claude plugin update $Plugin
 } else {
-    & claude plugin install shell-party --marketplace $Repo -y
+    & claude plugin install shell-party --marketplace $Marketplace -y
 }
 if ($LASTEXITCODE -ne 0) {
     Say 'The plugin install did not finish. See the message above, then run this again.' Red
     return
+}
+# Chai, the status-line cat: on by default, and never a reason to stop the install.
+if ($env:SHELL_PARTY_NO_CHAI) {
+    Say 'Chai skipped: SHELL_PARTY_NO_CHAI is set.'
+} else {
+    if ($listed -match [regex]::Escape($Chai)) { & claude plugin update $Chai }
+    else { & claude plugin install chai --marketplace $Marketplace -y }
+    if ($LASTEXITCODE -ne 0) { Say 'Chai did not install; Shell Party is fine. Run this again later to add Chai.' Yellow }
 }
 
 # 2. Claude Code's terminal colors.
@@ -204,4 +217,5 @@ Say 'Done. Start a new Claude Code session to see it:' Green
 Say '  - Desktop app: animated scenes behind the chat. /party-shell mode light for bright scenes.'
 Say '  - Windows Terminal: open "Shell Party" or "Shell Party Light" from the tab menu, then run claude.'
 Say '  - Any terminal: neon colors and a skyline above the prompt. Type /party-shell for settings.'
+if (-not $env:SHELL_PARTY_NO_CHAI) { Say '  - Chai, your neon cat, sits in the status line. Type /chai to pet it or change its color.' }
 Write-Host ''

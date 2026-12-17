@@ -5,7 +5,8 @@
 #   Uninstall:          curl -fsSL https://raw.githubusercontent.com/gaurangg123/claudechatmod/main/install.sh | bash -s -- --uninstall
 #
 # What it changes, and nothing else:
-#   1. Installs (or updates) the shell-party plugin for your Claude Code user.
+#   1. Installs (or updates) the shell-party plugin, and Chai the status-line cat,
+#      for your Claude Code user. Set SHELL_PARTY_NO_CHAI=1 to leave Chai out.
 #   2. Sets "theme" in Claude Code's settings.json, keeping every other key.
 #   3. If iTerm2 is installed (macOS), adds a separate dynamic-profile file with
 #      two profiles, "Shell Party" and "Shell Party Light", each with a wallpaper
@@ -16,6 +17,9 @@ set -euo pipefail
 
 REPO="gaurangg123/claudechatmod"
 PLUGIN="shell-party@claudechatmod"
+CHAI="chai@claudechatmod"
+# Where the plugins come from; a local path works too (for testing and forks).
+MARKETPLACE="${SHELL_PARTY_MARKETPLACE:-$REPO}"
 THEME="custom:shell-party:shell-party"
 CONFIG_DIR="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
 SETTINGS="$CONFIG_DIR/settings.json"
@@ -134,6 +138,7 @@ fi
 if [ "${1:-}" = "--uninstall" ]; then
   say '\033[36mRemoving the plugin...\033[0m'
   claude plugin uninstall "$PLUGIN" >/dev/null 2>&1 || true
+  claude plugin uninstall "$CHAI" >/dev/null 2>&1 || true
   set_theme "" || say "Could not update $SETTINGS; pick another theme with /theme."
   rm -f "$ITERM_PROFILES"
   rm -rf "$DATA_DIR"
@@ -161,8 +166,17 @@ case "$listed" in
     claude plugin marketplace update claudechatmod >/dev/null 2>&1 || true
     claude plugin update "$PLUGIN" ;;
   *)
-    claude plugin install shell-party --marketplace "$REPO" -y ;;
+    claude plugin install shell-party --marketplace "$MARKETPLACE" -y ;;
 esac
+# Chai, the status-line cat: on by default, and never a reason to stop the install.
+if [ -n "${SHELL_PARTY_NO_CHAI:-}" ]; then
+  say "Chai skipped: SHELL_PARTY_NO_CHAI is set."
+else
+  case "$listed" in
+    *"$CHAI"*) claude plugin update "$CHAI" || say "Chai did not update; Shell Party is fine." ;;
+    *) claude plugin install chai --marketplace "$MARKETPLACE" -y || say "Chai did not install; Shell Party is fine. Run this again later to add Chai." ;;
+  esac
+fi
 
 # 2. Claude Code's terminal colors.
 say '\033[36m[2/3] Turning on the Shell Party colors...\033[0m'
@@ -180,4 +194,5 @@ say '  - Desktop app: animated scenes behind the chat. /party-shell mode light f
 say '  - iTerm2: pick "Shell Party" or "Shell Party Light" from the Profiles menu, then run claude.'
 say '  - Any terminal (Terminal.app, Linux): neon colors and a skyline above the prompt.'
 say '  - Type /party-shell in a session for scenes and settings.'
+[ -z "${SHELL_PARTY_NO_CHAI:-}" ] && say '  - Chai, your neon cat, sits in the status line. Type /chai to pet it or change its color.'
 echo
