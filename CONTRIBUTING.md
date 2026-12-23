@@ -58,11 +58,16 @@ function myScene(W, H) {
 - **Keep the middle calm.** The chat sits in the centre; put detail along the bottom and the edges.
 - **Light or dark.** Dark scenes get light text, light scenes get dark text. Pick the mode that
   matches the picture, and use `lightScene()` for light ones.
-- **Mind the cost.** Each scene must stay under the 110,000-character budget (the build enforces
-  it). Animate with the existing classes (`d1`–`d7`, `dt`, `fy`, `tw1`–`tw3`, `blink`, `pu`,
-  `sn1`/`sn2`, `up1`–`up3`, ...) rather than new filters; moving glow is expensive to draw.
-- **Draw back to front.** A `Layer` groups shapes by style, so give foreground pieces their own
-  layer.
+- **Mind the cost.** The browser gives every animated piece its own window-sized layer in graphics
+  memory, so the build merges the pieces of a `Layer` that share an animation class and fails a
+  scene with more than 40 animated pieces or 110,000 characters. Reuse the existing classes
+  (`d1`–`d7`, `dt`, `fy`, `tw1`–`tw3`, `blink`, `pu`, `sn1`/`sn2`, `up1`–`up3`, ...) and put
+  pieces that move alike in the same `Layer`.
+- **Write animations normally.** `onClock()` moves every smooth animation onto one shared
+  30-a-second clock, so the window is redrawn half as often. One animation off that clock would
+  undo it for the whole scene.
+- **Draw back to front.** Within a `Layer`, still shapes are drawn first and animated ones on top.
+  When something still belongs in front of something animated, give it its own later `Layer`.
 - **Everything is deterministic.** Use `rng(seed)`, never `Math.random()`.
 
 ## Other changes
@@ -70,6 +75,7 @@ function myScene(W, H) {
 - The theme's behaviour lives in [shell-party/hooks/register.tsx](shell-party/hooks/register.tsx); its
   state types are in [shell-party/types/index.d.ts](shell-party/types/index.d.ts). Add a test for any
   behaviour you change.
+- `party-pack` is the bundle: a manifest whose `dependencies` install the other two plugins.
 - Chai, the status-line cat, is its own plugin in [chai/](chai/), with its tests in
   `chai/dev/chai.test.tsx` (`claude plugin test chai`).
 - Installers: [install.ps1](install.ps1) and [install.sh](install.sh) must stay safe to re-run and
