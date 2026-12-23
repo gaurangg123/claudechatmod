@@ -202,6 +202,14 @@ test('motion lite drops the glow and stops the twinkles; motion off draws a stil
   const lite = (await drawn($)).source
   expect(lite).not.toContain('filter="url(#glow)"')
   expect(lite).toContain('animation:none!important')
+  // smooth runs at the screen's rate; full steps every animation on one clock
+  await run($, 'motion smooth')
+  expect((await drawn($)).source).toMatch(/s linear infinite/)
+  await run($, 'motion full')
+  const full = (await drawn($)).source
+  expect(full).not.toMatch(/s (linear|ease[a-z-]*) infinite/)
+  expect(full.match(/<style>/g)?.length).toBe(1)
+  expect(full).toContain('id="glow"')
   await run($, 'motion off')
   expect((await drawn($)).source).not.toContain('<style>')
 })

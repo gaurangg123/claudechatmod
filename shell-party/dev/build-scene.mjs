@@ -81,6 +81,12 @@ const fill = (color, opacity) =>
   opacity === undefined || opacity >= 1 ? `fill="${color}"` : `fill="${color}" opacity="${num(opacity)}"`
 
 // A layer of axis-aligned rects, grouped by style into one <path> each.
+//
+// Chromium gives every animated element a graphics layer of its own, often as
+// big as the window, so what matters for speed and memory is how many there
+// are. Shapes that share an animation class therefore share one group, and a
+// glow filter goes inside the animated group: blurred once, then only faded or
+// moved, instead of blurred again on every step.
 class Layer {
   constructor(attrs = '') {
     this.attrs = attrs
@@ -95,12 +101,52 @@ class Layer {
   raw(svg) {
     this.paths.set(Symbol('raw'), svg)
   }
+  move(cls, inner) {
+    this.paths.set(Symbol('move'), { cls, inner })
+  }
   svg() {
-    let out = ''
-    for (const [style, d] of this.paths) {
-      out += typeof style === 'symbol' ? d : `<path ${style} d="${d.join('')}"/>`
+    const wrap = inner => (this.attrs ? `<g ${this.attrs}>${inner}</g>` : inner)
+    // the still pieces, and one animated group per class, each in drawing order
+    const parts = []
+    const groups = new Map()
+    const join = (cls, inner, mark) => {
+      const key = cls + mark
+      const seen = groups.get(key)
+      if (seen) {
+        seen.inner += inner
+        // drawn where its last piece was, so nothing still covers it
+        parts.push(...parts.splice(parts.indexOf(seen), 1))
+      } else {
+        const group = { still: false, cls: key, inner }
+        groups.set(key, group)
+        parts.push(group)
+      }
     }
-    return this.attrs ? `<g ${this.attrs}>${out}</g>` : out
+    for (const [style, d] of this.paths) {
+      if (typeof d === 'object' && !Array.isArray(d)) {
+        join(d.cls, d.inner, '')
+        continue
+      }
+      if (typeof style === 'symbol') {
+        const m = this.attrs ? /^(<g class="[^"]+"[^>]*>)([\s\S]*)<\/g>$/.exec(d) : null
+        // an animated piece in a glow layer: the filter moves inside it
+        parts.push(m ? { still: false, svg: `${m[1]}${wrap(m[2])}</g>` } : { still: true, svg: d })
+        continue
+      }
+      const cls = / class="([^"]+)"/.exec(style)
+      if (cls === null) {
+        parts.push({ still: true, svg: `<path ${style} d="${d.join('')}"/>` })
+        continue
+      }
+      const path = `<path ${style.replace(cls[0], '')} d="${d.join('')}"/>`
+      // "m": its shapes show at full strength while the group's opacity animates
+      join(cls[1], path, /^f\d$/.test(cls[1]) ? '' : ' m')
+    }
+    // The still pieces go first, in one go: every switch between still and
+    // animated costs another window-sized layer (and, with a glow, another blur).
+    const still = parts.filter(p => p.still).map(p => p.svg).join('')
+    const animated = parts.filter(p => !p.still).map(p => p.svg ?? `<g class="${p.cls}">${wrap(p.inner)}</g>`).join('')
+    return (still ? wrap(still) : '') + animated
   }
 }
 
@@ -112,7 +158,7 @@ function moving(L, cls, draw) {
   const a = new Layer()
   const g = new Layer()
   draw(a, g)
-  L.raw(`<g class="${cls}">${a.svg()}${g.svg()}</g>`)
+  L.move(cls, a.svg() + g.svg())
 }
 
 // A sparse bitmap: drawn into a layer at a scale, runs merged, with an
@@ -671,8 +717,8 @@ function floatingSymbols(L, rand, spots) {
 }
 
 // ---------------------------------------------------------------- defs and overlays
-function defs(W, H, extra = '') {
-  return `<defs>${extra}
+function defs() {
+  return `<defs>
 <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="0.9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <radialGradient id="sunGlow"><stop offset="0" stop-color="${C.pink}" stop-opacity="0.5"/><stop offset="0.5" stop-color="${C.magenta}" stop-opacity="0.18"/><stop offset="1" stop-color="${C.magenta}" stop-opacity="0"/></radialGradient>
 <radialGradient id="screenGlow"><stop offset="0" stop-color="${C.cyan}" stop-opacity="0.22"/><stop offset="1" stop-color="${C.cyan}" stop-opacity="0"/></radialGradient>
@@ -800,20 +846,109 @@ ${[0, 1, 2, 3, 4].map(i => `@keyframes g${i}{0%,${9 + 10 * i}%{opacity:.12}${10 
 .cf2{animation:cf 4.1s linear infinite -1.3s}
 .cf3{animation:cf 5s linear infinite -2.6s}
 .sn1,.sn2,.rise1,.rise2,.rk,.cf1,.cf2,.cf3{will-change:transform}
+@media (prefers-reduced-motion:no-preference){.m path{opacity:1}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}.gl{opacity:0}}
 </style>`
 
-// Lite motion: transforms (cars, rain, snow, lasers) keep moving; every
-// opacity twinkle, blink, flicker and pulse stops. The renderer also drops the
-// glow filters, which are the costliest part to redraw.
-const LITE_RULES = '.tw1,.tw2,.tw3,.blink,.cur,.fl,.gl,.pu,.ey,.ra,.rb,.eq1,.eq2,.eq3,.eq4,.hb1,.hb2,.g0,.g1,.g2,.g3,.g4,.lt,.fw1,.fw2,.fw3{animation:none!important}.gl,.lt{opacity:0}'
-const STYLE_LITE = STYLE.replace('</style>', `${LITE_RULES}</style>`)
+// Puts every smooth animation on one shared clock of `fps` ticks a second.
+//
+// A scene with anything moving smoothly is put together again 60 times a
+// second, whole window and all. When every animation steps on the same ticks,
+// the browser draws on those ticks only. Durations and delays are rounded to
+// whole ticks; easing is kept by sampling the curve into the keyframes.
+function onClock(css, rate) {
+  const curves = { linear: [0, 0, 1, 1], ease: [0.25, 0.1, 0.25, 1], 'ease-in': [0.42, 0, 1, 1], 'ease-out': [0, 0, 0.58, 1], 'ease-in-out': [0.42, 0, 0.58, 1] }
+  const at = ([x1, y1, x2, y2], x) => {
+    if (x <= 0 || x >= 1) return Math.max(0, Math.min(1, x))
+    let lo = 0
+    let hi = 1
+    for (let i = 0; i < 40; i++) {
+      const t = (lo + hi) / 2
+      if (3 * (1 - t) ** 2 * t * x1 + 3 * (1 - t) * t * t * x2 + t ** 3 < x) lo = t
+      else hi = t
+    }
+    const t = (lo + hi) / 2
+    return 3 * (1 - t) ** 2 * t * y1 + 3 * (1 - t) * t * t * y2 + t ** 3
+  }
+  const frames = new Map()
+  for (const [, name, body] of css.matchAll(/@keyframes (\w+)\{((?:[^{}]+\{[^{}]*\})+)\}/g)) {
+    const props = { opacity: [], transform: [] }
+    for (const [, stops, decl] of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      for (const stop of stops.split(',')) {
+        const t = stop === 'from' ? 0 : stop === 'to' ? 1 : parseFloat(stop) / 100
+        for (const d of decl.split(';').filter(Boolean)) {
+          const [prop, value] = d.split(':')
+          props[prop].push([t, value])
+        }
+      }
+    }
+    // an animation "to" somewhere starts from no transform
+    const from = props.transform[0]
+    if (from && from[0] > 0) props.transform.unshift([0, from[1].replace(/-?[\d.]+/g, '0')])
+    frames.set(name, props)
+  }
+  const extra = new Map()
+  const sample = (name, ease, n) => {
+    const key = `${name}${ease.replace(/[a-z]+-?/g, w => w[0])}${n}`
+    if (extra.has(key)) return key
+    const value = (list, t) => {
+      const i = Math.max(0, list.findIndex(([u], k) => k === list.length - 1 || list[k + 1][0] >= t))
+      const [t0, a] = list[i]
+      const [t1, b] = list[Math.min(i + 1, list.length - 1)]
+      const e = t1 > t0 ? at(curves[ease], (t - t0) / (t1 - t0)) : 0
+      const to = b.match(/-?[\d.]+/g).map(Number)
+      let k = 0
+      return a.replace(/-?[\d.]+/g, v => String(Math.round((Number(v) + (to[k++] - Number(v)) * e) * 1000) / 1000))
+    }
+    const { opacity, transform } = frames.get(name)
+    let body = ''
+    for (let i = 0; i <= n; i++) {
+      const decl = [transform.length && `transform:${value(transform, i / n)}`, opacity.length && `opacity:${value(opacity, i / n)}`].filter(Boolean).join(';')
+      body += `${num((i / n) * 100)}%{${decl}}`
+    }
+    extra.set(key, `@keyframes ${key}{${body}}`)
+    return key
+  }
+  const ruled = css.replace(/animation:(\w+) ([\d.]+)s (linear|ease[a-z-]*) infinite( alternate)?( -?[\d.]+s)?/g, (_, name, dur, ease, alt = '', delay) => {
+    // what barely moves (a 40-second turn, drifting clouds) steps on every third tick
+    const fps = Number(dur) >= 40 && name !== 'dr' ? rate / 3 : rate
+    const { opacity, transform } = frames.get(name)
+    const wait = delay ? ` ${num(Math.round(parseFloat(delay) * fps) / fps)}s` : ''
+    let ticks = Math.max(2, Math.round(Number(dur) * fps))
+    if (ease === 'linear' && Math.max(opacity.length, transform.length) === 2) return `animation:${name} ${num(ticks / fps)}s steps(${ticks},end) infinite${alt}${wait}`
+    // up to 24 samples, a whole number of ticks apart
+    let n = ticks
+    if (ticks > 24) for (n = 24; ticks % n; n--) if (n <= 12) [n, ticks] = [25, ticks + 1]
+    return `animation:${sample(name, ease, n)} ${num(ticks / fps)}s steps(${ticks / n},end) infinite${alt}${wait}`
+  })
+  return ruled.replace('<style>', `<style>${[...extra.values()].join('')}`)
+}
 
-function wrap(W, H, body, animated, extraDefs = '', scan = true) {
+// The motion settings' stylesheets. A scene is stored without one (a still
+// picture), and the theme puts in the one the person chose.
+//   smooth: every animation as smooth as the screen
+//   full:   the same motion on a 30-a-second clock, at about half the cost
+//   lite:   20 a second, and every twinkle, blink, flicker and pulse stops; the
+//           theme also leaves out the glow filters
+const LITE_RULES = '.tw1,.tw2,.tw3,.blink,.cur,.fl,.gl,.pu,.ey,.ra,.rb,.eq1,.eq2,.eq3,.eq4,.hb1,.hb2,.g0,.g1,.g2,.g3,.g4,.lt,.fw1,.fw2,.fw3{animation:none!important}.gl,.lt{opacity:0}'
+const STYLES = {
+  smooth: STYLE,
+  full: onClock(STYLE, 30),
+  lite: onClock(STYLE, 20).replace('.m path{opacity:1}', '').replace('</style>', `${LITE_RULES}</style>`),
+}
+// Filters, gradients and patterns every scene uses, stored once.
+const SHARED = defs()
+
+// A stored scene with a stylesheet (or none) and the shared pieces put in.
+const assemble = (svg, style = STYLES.full) => {
+  const i = svg.indexOf('>') + 1
+  return svg.slice(0, i) + style + SHARED + svg.slice(i)
+}
+
+function wrap(W, H, body, extraDefs = '', scan = true) {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges">` +
-    (animated ? STYLE : '') +
-    defs(W, H, extraDefs) +
+    (extraDefs ? `<defs>${extraDefs}</defs>` : '') +
     body +
     `<rect width="${W}" height="${H}" fill="url(#noise)"/>` +
     (scan ? `<rect width="${W}" height="${H}" fill="url(#scan)"/>` : '') +
@@ -2700,12 +2835,12 @@ function lasers(L, x, y, color, n, len, spread, cls, base = -Math.PI / 2) {
 
 // Equalizer bars that bounce.
 function eqBars(L, x, y, n, w, gap, h, colors) {
-  let out = ''
+  const out = ['', '', '', '']
   for (let k = 0; k < n; k++) {
     const bh = h * (0.5 + ((k * 7) % 5) / 10)
-    out += `<rect class="eq${1 + (k % 4)}" x="${num(x + k * (w + gap))}" y="${num(y - bh)}" width="${num(w)}" height="${num(bh)}" fill="${colors[k % colors.length]}"/>`
+    out[k % 4] += `<rect x="${num(x + k * (w + gap))}" y="${num(y - bh)}" width="${num(w)}" height="${num(bh)}" fill="${colors[k % colors.length]}"/>`
   }
-  L.raw(out)
+  out.forEach((bars, k) => bars && L.raw(`<g class="eq${k + 1}">${bars}</g>`))
 }
 
 function flame(L, x, y, h, cls) {
@@ -2792,6 +2927,7 @@ function robotDisco(W, H) {
   const rand = rng(isTall ? 4401 : 4402)
   const HY = Math.round(H * (isTall ? 0.76 : 0.72))
   const bg = new Layer()
+  const pyramid = new Layer()
   const stage = new Layer()
   const glow = new Layer('filter="url(#glow)"')
   const front = new Layer('opacity="0.3"')
@@ -2807,7 +2943,7 @@ function robotDisco(W, H) {
     for (let c = 0; c < n; c++) {
       const x = cx - (n * cell) / 2 + c * cell
       const y = HY - 12 - (rows - r) * cell
-      stage.px(`${fill(palette[(r + c) % 4], 0.8)} class="${['tw1', 'tw2', 'tw3', 'pu'][(r * 3 + c) % 4]}"`, x + 0.3, y + 0.3, cell - 0.6, cell - 0.6)
+      pyramid.px(`${fill(palette[(r + c) % 4], 0.8)} class="${['tw1', 'tw2', 'tw3', 'pu'][(r * 3 + c) % 4]}"`, x + 0.3, y + 0.3, cell - 0.6, cell - 0.6)
     }
   }
   // the disco ball and its rays
@@ -2842,7 +2978,7 @@ function robotDisco(W, H) {
   for (let y = HY; y < H; y += 5) for (let x = 0; x < W; x += tw) {
     front.px(`${fill(palette[Math.floor(rand() * 4)])} class="${['tw1', 'tw2', 'tw3'][Math.floor(rand() * 3)]}"`, x + 0.5, y + 0.5, tw - 1, 4)
   }
-  return { W, H, body: svgOf(bg, stage, glow, front) + `<rect width="${W}" height="${H}" fill="url(#calm)"/>` }
+  return { W, H, body: svgOf(bg, pyramid, stage, glow, front) + `<rect width="${W}" height="${H}" fill="url(#calm)"/>` }
 }
 
 // ---- Loop Room: a late-night bedroom studio, pads lighting up
@@ -3126,12 +3262,12 @@ function djBooth(W, H) {
   const cols = isTall ? 18 : 32
   const bw = W / cols
   const colors = ['#ff3fa8', '#9b4dff', '#38e8ff', '#3dff8a', '#ffd23f']
-  let bars = ''
+  const bars = ['', '', '', '']
   for (let k = 0; k < cols; k++) {
     const h = TY * (0.2 + 0.25 * Math.abs(Math.sin(k * 0.55)) + rand() * 0.1)
-    bars += `<rect class="eq${1 + (k % 4)}" x="${num(k * bw + 1)}" y="${num(TY - 6 - h)}" width="${num(bw - 2)}" height="${num(h)}" fill="${colors[Math.floor((k / cols) * colors.length)]}" opacity="0.32"/>`
+    bars[k % 4] += `<rect x="${num(k * bw + 1)}" y="${num(TY - 6 - h)}" width="${num(bw - 2)}" height="${num(h)}" fill="${colors[Math.floor((k / cols) * colors.length)]}" opacity="0.32"/>`
   }
-  wall.raw(bars)
+  bars.forEach((b, k) => wall.raw(`<g class="eq${k + 1}">${b}</g>`))
   lasers(wall, W / 2, TY - 4, '#ff3fa8', 3, W * 0.7, 0.35, 'ls1')
   lasers(wall, W / 2, TY - 4, '#38e8ff', 3, W * 0.7, 0.35, 'ls2')
   // the booth
@@ -4176,7 +4312,8 @@ function tokyoNight(W, H) {
   const sx = isTall ? W - 70 : W * 0.3 - 20
   city.px(fill('#0a0614'), sx, HY - 70, 46, 28)
   lit.px(`${fill('#ff6ab0', 0.6)} class="pu"`, sx + 2, HY - 68, 42, 24)
-  text(lit, 'HELLO', sx + 23 - textWidth('HELLO', 1.2) / 2, HY - 59, 1.2, fill('#ffffff'))
+  const sign = new Layer('filter="url(#glow)"')
+  text(sign, 'HELLO', sx + 23 - textWidth('HELLO', 1.2) / 2, HY - 59, 1.2, fill('#ffffff'))
   // the crossing, people crossing both ways
   street.px(fill('#12101c'), 0, HY, W, H - HY)
   for (let x = 0; x < W; x += 8) street.px(fill('#e8e8f0', 0.8), x, HY + (H - HY) * 0.3, 5, (H - HY) * 0.25)
@@ -4190,7 +4327,7 @@ function tokyoNight(W, H) {
       }
     })
   }
-  return darkScene(W, H, [bg, far, city, lit, street])
+  return darkScene(W, H, [bg, far, city, lit, sign, street])
 }
 
 // ---- City: Rooftop Skyline, a water tower over a city at dusk
@@ -4769,14 +4906,19 @@ const BUILDERS = {
   'rooftop-garden': { mode: 'light', label: 'Rooftop Garden', sky: '#bfe4fa', wide: () => rooftopGarden(320, 180), tall: () => rooftopGarden(180, 320) },
 }
 const SIZE_BUDGET = 110_000
+const LAYER_BUDGET = 40
 const out = {}
 for (const [name, b] of Object.entries(BUILDERS)) {
   out[name] = { label: b.label, sky: b.sky, mode: b.mode, pack: META[name].pack, alt: META[name].alt }
   for (const layout of ['wide', 'tall']) {
     const { W, H, body, defs: extra = '', scan = true } = b[layout]()
-    const svg = wrap(W, H, body, true, extra, scan)
+    const svg = wrap(W, H, body, extra, scan)
     // a budget well under the 131072 an Svg takes, so a scene stays light to draw
-    if (svg.length > SIZE_BUDGET) throw new Error(`${name} ${layout} is ${svg.length} characters, over the ${SIZE_BUDGET} budget`)
+    const size = assemble(svg).length
+    if (size > SIZE_BUDGET) throw new Error(`${name} ${layout} is ${size} characters, over the ${SIZE_BUDGET} budget`)
+    // every animated piece is a graphics layer; too many and the scene gets heavy
+    const moving = (svg.match(/<(?:g|path|rect|circle|ellipse|polygon) [^>]*class="/g) ?? []).length
+    if (moving > LAYER_BUDGET) throw new Error(`${name} ${layout} has ${moving} animated pieces, over the ${LAYER_BUDGET} budget: give them a shared class in one Layer`)
     out[name][layout] = svg
   }
 }
@@ -4797,11 +4939,12 @@ export default ${JSON.stringify(out[name], null, 1)} as const
 }
 const ts = `// Generated by dev/build-scene.mjs. Do not edit by hand: change the script and run it again.
 // The scenes the theme draws behind the conversation: wide on the desktop app,
-// tall on the mobile app, one module each in ./scenes. STYLE is what moves; without it, a scene is still.
+// tall on the mobile app, one module each in ./scenes. Stored still: STYLES holds what moves, per motion setting,
+// and SHARED the pieces every scene uses; both go in right after the opening <svg> tag.
 ${names.map(n => `import ${ident(n)} from './scenes/${n}'`).join('\n')}
 
-export const STYLE = ${JSON.stringify(STYLE)}
-export const STYLE_LITE = ${JSON.stringify(STYLE_LITE)}
+export const STYLES = ${JSON.stringify(STYLES, null, 1)} as const
+export const SHARED = ${JSON.stringify(SHARED)}
 
 export const SCENE_NAMES = ${JSON.stringify(names)} as const
 export type SceneName = (typeof SCENE_NAMES)[number]
@@ -4824,9 +4967,10 @@ writeFileSync(join(root, 'hooks', 'scene.ts'), ts)
 if (process.argv.includes('--preview')) {
   const dir = process.argv[process.argv.indexOf('--preview') + 1] ?? root
   mkdirSync(dir, { recursive: true })
+  const style = STYLES[process.argv.find(a => a.startsWith('--motion='))?.slice(9) ?? 'full'] ?? ''
   for (const [name, s] of Object.entries(out)) {
-    writeFileSync(join(dir, `preview-${name}-wide.svg`), s.wide)
-    writeFileSync(join(dir, `preview-${name}-tall.svg`), s.tall)
+    writeFileSync(join(dir, `preview-${name}-wide.svg`), assemble(s.wide, style))
+    writeFileSync(join(dir, `preview-${name}-tall.svg`), assemble(s.tall, style))
   }
 }
 if (process.argv.includes('--gallery')) {
@@ -4837,7 +4981,7 @@ if (process.argv.includes('--gallery')) {
   for (const pack of packs) {
     cards += `<h2>${pack}</h2><div class="grid">`
     for (const n of names.filter(k => out[k].pack === pack)) {
-      writeFileSync(join(dir, 'scenes', `${n}.svg`), out[n].wide)
+      writeFileSync(join(dir, 'scenes', `${n}.svg`), assemble(out[n].wide))
       cards += `<figure><img src="scenes/${n}.svg" alt="${out[n].label}: ${out[n].alt}" loading="lazy"><figcaption><b>${out[n].label}</b> <code>${n}</code> <span class="${out[n].mode}">${out[n].mode}</span><br>${out[n].alt}</figcaption></figure>`
     }
     cards += '</div>'
@@ -4853,6 +4997,6 @@ if (process.argv.includes('--wallpaper')) {
   const dir = process.argv[process.argv.indexOf('--wallpaper') + 1] ?? root
   mkdirSync(dir, { recursive: true })
   const { W, H, body } = wide({ hud: false })
-  writeFileSync(join(dir, 'terminal-wallpaper.svg'), wrap(W, H, body, false))
+  writeFileSync(join(dir, 'terminal-wallpaper.svg'), assemble(wrap(W, H, body), ''))
 }
 for (const [k, v] of Object.entries(out)) console.log(`${k}: wide ${v.wide.length}, tall ${v.tall.length} chars`)

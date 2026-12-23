@@ -2,7 +2,7 @@ import type { EngineInterface, Register, ThemeColors, ThemeResult, Timer } from 
 
 import type { ShellPartyPrefs, ShellPartyReaction, ShellPartyView } from '../types'
 import { bandCells } from './band'
-import { REACTIONS, SCENE_NAMES, SCENES, STYLE, STYLE_LITE, type SceneName } from './scene'
+import { REACTIONS, SCENE_NAMES, SCENES, SHARED, STYLES, type SceneName } from './scene'
 
 // v2 holds the slideshow's clock offset and the 1-minute default; v1 choices carry over once.
 const STORE_KEY = 'prefs-v2'
@@ -118,7 +118,7 @@ function normalize(value: unknown): ShellPartyPrefs {
   const num = (x: unknown, d: number) => (typeof x === 'number' && Number.isFinite(x) ? Math.round(x) : d)
   const bool = (x: unknown, d: boolean) => (typeof x === 'boolean' ? x : d)
   // motion was a boolean before 1.4
-  const motion = v.motion === 'lite' || v.motion === 'off' || v.motion === 'full' ? v.motion : v.motion === false ? 'off' : DEFAULTS.motion
+  const motion = v.motion === 'smooth' || v.motion === 'full' || v.motion === 'lite' || v.motion === 'off' ? v.motion : v.motion === false ? 'off' : DEFAULTS.motion
   return {
     backdrop: bool(v.backdrop, DEFAULTS.backdrop),
     band: bool(v.band, DEFAULTS.band),
@@ -410,7 +410,7 @@ const HELP = [
   '  /party-shell favorite               star or unstar the scene on show',
   '  /party-shell slideshow on|off       change scenes on a timer',
   '  /party-shell every <minutes>        how long each scene stays (1 to 240)',
-  '  /party-shell motion full|lite|off   lite drops glow and twinkles, for laptops',
+  '  /party-shell motion full|lite|off   lite drops glow and twinkles; smooth runs at the screen\'s full rate',
   '  /party-shell idle <minutes>|off     pause the animation when nobody types',
   '  /party-shell reactions on|off       fireworks, test alerts, rockets, confetti',
   '  /party-shell sound on|off           a short chiptune with the fireworks',
@@ -433,7 +433,7 @@ export const register: Register = on => {
     await $.command.register({
       name: 'party-shell',
       description: 'Shell Party theme: scenes, modes, playlists, motion, reactions and sound',
-      argumentHint: '[next|scene <name>|scenes|mode dark|light|auto|playlist <name>|favorite|motion full|lite|off|idle <min>|sound on|off|party|streak]',
+      argumentHint: '[next|scene <name>|scenes|mode dark|light|auto|playlist <name>|favorite|motion smooth|full|lite|off|idle <min>|sound on|off|party|streak]',
     })
     const now = await $.clock.now()
     lastActive = now
@@ -591,8 +591,8 @@ export const register: Register = on => {
     }
 
     if (part === 'motion') {
-      const motion = arg === 'lite' ? 'lite' : arg === 'off' ? 'off' : arg === 'on' || arg === 'full' ? 'full' : current.motion === 'off' ? 'full' : 'off'
-      const words = { full: 'Motion full: everything moves.', lite: 'Motion lite: the big movement stays; glow and twinkling lights are off.', off: 'Motion off: a still picture.' }
+      const motion = arg === 'smooth' ? 'smooth' : arg === 'lite' ? 'lite' : arg === 'off' ? 'off' : arg === 'on' || arg === 'full' ? 'full' : current.motion === 'off' ? 'full' : 'off'
+      const words = { smooth: 'Motion smooth: everything moves at the screen\'s full rate. It costs about twice as much to draw as full.', full: 'Motion full: everything moves, on a light 30-a-second clock.', lite: 'Motion lite: the big movement stays; glow and twinkling lights are off.', off: 'Motion off: a still picture.' }
       return change({ ...current, motion }, words[motion])
     }
 
@@ -650,10 +650,13 @@ export const register: Register = on => {
     const scene = SCENES[name]
     const layout = e.surface === 'mobile' ? 'tall' : 'wide'
     const still = p.motion === 'off' || v?.paused === true
-    let source: string = scene[layout]
-    // lite: the lite stylesheet stops the twinkles, and the glow filters go
-    if (still) source = source.replace(STYLE, '')
-    else if (p.motion === 'lite') source = source.replace(STYLE, STYLE_LITE).replace(/ filter="url\(#glow\)"/g, '')
+    const stored: string = scene[layout]
+    // scenes are stored still, without the pieces they share: the motion's
+    // stylesheet and those go in after the opening tag
+    const start = stored.indexOf('>') + 1
+    const style = still ? '' : STYLES[p.motion === 'off' ? 'full' : p.motion]
+    let source = stored.slice(0, start) + style + SHARED + stored.slice(start)
+    if (!still && p.motion === 'lite') source = source.replace(/ filter="url\(#glow\)"/g, '')
     let over = ''
     if (!still && v?.fade === true) over += `<rect width="100%" height="100%" fill="${scene.sky}" opacity="0" class="fi"/>`
     if (v?.reaction !== undefined) over += REACTIONS[v.reaction][layout]

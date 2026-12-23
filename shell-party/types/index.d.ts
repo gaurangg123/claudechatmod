@@ -7,8 +7,11 @@ export type ShellPartyPrefs = {
   backdrop: boolean
   /** The pixel skyline band above the prompt (terminal). */
   band: boolean
-  /** full: everything moves; lite: no glow or twinkling lights, for laptops; off: a still picture. */
-  motion: 'full' | 'lite' | 'off'
+  /**
+   * full: everything moves, on a 30-a-second clock; smooth: at the screen's own rate, for about
+   * twice the cost; lite: no glow or twinkling lights; off: a still picture.
+   */
+  motion: 'smooth' | 'full' | 'lite' | 'off'
   /** The scene on show while the slideshow is off. */
   scene: string
   /** Rotate through the scenes on a timer. */
