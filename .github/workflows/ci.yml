@@ -12,6 +12,8 @@ permissions:
 env:
   # Pinned so every run checks against the same engine; bump deliberately.
   CLAUDE_CODE_VERSION: 2.1.351
+# The macOS jobs use Intel runners: GitHub's arm64 pool (macos-latest) can be full
+# for longer than the 15 minutes a job may queue, which fails the whole run.
 
 jobs:
   scenes:
@@ -49,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-26-intel, windows-latest]
         plugin: [shell-party, chai]
     runs-on: ${{ matrix.os }}
     steps:
@@ -67,7 +69,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
