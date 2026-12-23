@@ -18,12 +18,14 @@ const band = {
 type Engine = Parameters<Parameters<typeof test>[1]>[0]
 type On = Parameters<Parameters<typeof test>[1]>[1]
 
-async function start($: Engine, on: On): Promise<void> {
+async function start($: Engine, on: On): Promise<ReturnType<typeof mock.clock>> {
   mock.store(on)
-  mock.clock(on)
+  const clock = mock.clock(on, { now: 1_800_000_000_000 })
   on('command.register', () => ({ value: { command: 'chai' } }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  return clock
 }
 
 const run = ($: Engine, args: string) =>
@@ -108,6 +110,26 @@ test('petting Chai makes it say something', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /^> / })).toBeDefined()
   expect((await ui.find({ type: 'Text', text: /purr/ }))?.text).toBe(' · purr')
   await ui.unmount()
+})
+
+test('Chai moves while awake, and holds still once fast asleep', async ($, on) => {
+  const clock = await start($, on)
+  const picture = async () => {
+    const ui = await $.ui.mount({ ...band, surface: 'desktop' })
+    const text = (await ui.findAll({ type: 'Text' })).map(t => `${t.props.color}${t.text}`).join('|')
+    await ui.unmount()
+    return text
+  }
+  const awake = await picture()
+  await clock.advance(1_000)
+  expect(await picture()).not.toBe(awake)
+  // a nap counts as five idle minutes, and Chai is fast asleep after ten
+  await run($, 'nap')
+  await clock.advance(5 * 60_000 + 5_000)
+  const asleep = await picture()
+  expect(asleep).toContain('napping')
+  await clock.advance(30_000)
+  expect(await picture()).toBe(asleep)
 })
 
 test('while Claude works, Chai watches', async ($, on) => {

@@ -16,6 +16,10 @@ const STORE_KEY = 'prefs'
 const ROW_KEY = 'chai-row'
 const TICK_MS = 500
 const NAP_AFTER_MS = 5 * 60 * 1000
+// Each step redraws Chai, so it slows down when nobody is there: half speed after a
+// minute without a prompt, a quarter while napping, and still once fast asleep.
+const DROWSY_AFTER_MS = 60 * 1000
+const ASLEEP_AFTER_MS = 10 * 60 * 1000
 const REACT_MS = 4000
 const BIG_ROWS = 5
 
@@ -57,6 +61,8 @@ let lastActive = 0
 let happyUntil = 0
 let worriedUntil = 0
 let ticks = 0
+// Whether Claude was working when Chai was last drawn: a watching cat stays quick.
+let isWorking = false
 let clock: Timer | undefined
 // When the terminal last drew Chai in its status line. Claude Code before
 // 2.1.345 has no status line a mod can draw in, so there the terminal gets the
@@ -101,9 +107,11 @@ async function tick($: EngineInterface): Promise<void> {
   ticks += 1
   const prefs = await read($, prefsAtom)
   if (!prefs.show) return
-  const mood = moodAt(await $.clock.now())
-  // A napping cat moves at half speed.
-  if (mood === 'nap' && ticks % 2 === 1) return
+  const now = await $.clock.now()
+  const mood = moodAt(now)
+  const idle = now - lastActive
+  if (mood === 'nap' && idle > ASLEEP_AFTER_MS && (await read($, viewAtom)).mood === 'nap') return
+  if (ticks % (mood === 'nap' ? 4 : mood === 'awake' && !isWorking && idle > DROWSY_AFTER_MS ? 2 : 1) !== 0) return
   await update($, viewAtom, v => ({ frame: (v.frame + 1) % 1_000_000, mood }))
 }
 
@@ -455,6 +463,7 @@ export const register: Register = on => {
     if (JSON.stringify(below ?? null).includes(ROW_KEY)) return below
     statusLineAt = await $.clock.now()
     const view = await read($, viewAtom)
+    isWorking = e.props.isWorking
     // Big when five rows fit and no status-line command of the person's needs a row.
     const isBig = prefs.size !== 'small' && e.props.maxRows >= BIG_ROWS && e.props.text === null
     const now = await $.clock.now()
@@ -487,6 +496,7 @@ export const register: Register = on => {
     const below = await next(e)
     if (JSON.stringify(below ?? null).includes(ROW_KEY)) return below
     const view = await read($, viewAtom)
+    isWorking = e.props.isWorking
     // Big leaves at least one of the band's rows for whatever else is there.
     const isBig = prefs.size !== 'small' && e.props.maxRows > BIG_ROWS
     const now = await $.clock.now()

@@ -17,8 +17,8 @@ up asleep, Z's rising, when you step away. Pet it and it tells you what it think
 
 Short on space? `/chai small` turns Chai into one line: `✦ (=◕ω◕=)~ ✧  Chai`.
 
-Part of [Shell Party](../README.md). The one-line installer sets up both; Chai can also be
-installed on its own:
+Part of [Shell Party](../README.md), and included in its `party-pack` bundle. To install Chai on its
+own:
 
 ```
 /plugin install chai --marketplace gaurangg123/claudechatmod
@@ -44,7 +44,7 @@ Your choices are remembered across sessions.
 | busy | while Claude works | eyes darting `◐ ◑`, paws tapping, "watching..." |
 | happy | 4 s after a turn ends or a pet | `^ ^` eyes, kneading paws, hearts floating up, "purr" |
 | worried | 4 s after a shell command fails | `° °` eyes, ears flat, a sweat drop, "uh oh" |
-| nap | after 5 minutes with no prompt | the sleeping pose, a heartbeat and rising Z's, half speed |
+| nap | after 5 minutes with no prompt | the sleeping pose, a heartbeat and rising Z's, slowing down until it's fast asleep |
 
 ## Where it shows
 
