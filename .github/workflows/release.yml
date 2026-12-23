@@ -1,6 +1,6 @@
 name: Release
 
-# Push an annotated tag vX.Y.Z whose version matches shell-party/.claude-plugin/plugin.json.
+# Push an annotated tag vX.Y.Z whose version matches shell-party's and party-pack's plugin.json.
 # The tag's message becomes the release notes.
 on:
   push:
@@ -24,12 +24,14 @@ jobs:
           node-version: 22
       - name: Tag matches plugin.json
         run: |
-          version=$(node -p "require('./shell-party/.claude-plugin/plugin.json').version")
-          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME but plugin.json says $version"; exit 1; }
+          for p in shell-party party-pack; do
+            version=$(node -p "require('./$p/.claude-plugin/plugin.json').version")
+            [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME but $p's plugin.json says $version"; exit 1; }
+          done
       - name: Scenes rebuild byte-for-byte
         run: node shell-party/dev/build-scene.mjs && git diff --exit-code -- shell-party/hooks/
       - run: npm install -g @anthropic-ai/claude-code@${{ env.CLAUDE_CODE_VERSION }}
-      - run: claude plugin validate shell-party && claude plugin validate chai
+      - run: claude plugin validate shell-party && claude plugin validate chai && claude plugin validate party-pack
       - run: claude plugin test shell-party && claude plugin test chai
       - name: Package
         run: git archive --format=zip --prefix=shell-party/ -o "shell-party-${GITHUB_REF_NAME#v}.zip" HEAD

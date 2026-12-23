@@ -1,0 +1,11 @@
+{
+  "name": "party-pack",
+  "version": "1.6.0",
+  "description": "Everything in one install: Shell Party (48 animated pixel-art scenes behind your chat) and Chai (a neon cat in your status line).",
+  "author": { "name": "gaurangg123", "url": "https://github.com/gaurangg123" },
+  "homepage": "https://github.com/gaurangg123/claudechatmod",
+  "repository": "https://github.com/gaurangg123/claudechatmod",
+  "license": "GPL-3.0",
+  "keywords": ["bundle", "theme", "pixel-art", "cat", "status-line"],
+  "dependencies": ["shell-party", "chai"]
+}

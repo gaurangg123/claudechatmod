@@ -4,8 +4,9 @@
 #   Uninstall:          & ([scriptblock]::Create((irm https://raw.githubusercontent.com/gaurangg123/claudechatmod/main/install.ps1))) -Uninstall
 #
 # What it changes, and nothing else:
-#   1. Installs (or updates) the shell-party plugin, and Chai the status-line cat,
-#      for your Claude Code user. Set SHELL_PARTY_NO_CHAI=1 to leave Chai out.
+#   1. Installs (or updates) the party-pack bundle for your Claude Code user: the
+#      shell-party theme and Chai, the status-line cat. Set SHELL_PARTY_NO_CHAI=1
+#      to install the theme alone.
 #   2. Sets "theme" in Claude Code's settings.json, keeping every other key.
 #   3. If Windows Terminal is installed, adds two color schemes and two
 #      separate profiles, "Shell Party" (dark) and "Shell Party Light", each with
@@ -22,8 +23,7 @@ $Repo = 'gaurangg123/claudechatmod'
 # Where the plugins come from; a local path works too (for testing and forks).
 $Marketplace = if ($env:SHELL_PARTY_MARKETPLACE) { $env:SHELL_PARTY_MARKETPLACE } else { $Repo }
 $Raw = if ($env:SHELL_PARTY_RAW) { $env:SHELL_PARTY_RAW } else { "https://raw.githubusercontent.com/$Repo/main" }
-$Plugin = 'shell-party@claudechatmod'
-$Chai = 'chai@claudechatmod'
+$Id = 'claudechatmod'
 $Theme = 'custom:shell-party:shell-party'
 $DataDir = Join-Path $env:LOCALAPPDATA 'ShellParty'
 $Utf8 = New-Object Text.UTF8Encoding $false
@@ -124,9 +124,9 @@ $ConfigDir = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { Join-
 $Settings = Join-Path $ConfigDir 'settings.json'
 
 if ($Uninstall) {
-    Say 'Removing the plugin...' Cyan
-    & claude plugin uninstall $Plugin 2>$null | Out-Null
-    & claude plugin uninstall $Chai 2>$null | Out-Null
+    Say 'Removing the plugins...' Cyan
+    # the bundle first: it depends on the other two
+    foreach ($name in 'party-pack', 'shell-party', 'chai') { & claude plugin uninstall "$name@$Id" 2>$null | Out-Null }
     try {
         $json = Read-Json $Settings
         if ($json -and $json.theme -eq $Theme) {
@@ -157,28 +157,24 @@ if ((Test-Path -LiteralPath $Settings) -and -not (Test-Path -LiteralPath "$Setti
     Copy-Item -LiteralPath $Settings "$Settings.before-shell-party.bak" -ErrorAction Stop
 }
 
-# 1. The plugin: update it when it's there, install it when it isn't, and
-#    take out the old Neon Miami plugin it replaces.
-Say '[1/3] Installing the plugin...' Cyan
+# 1. The bundle. Installing one that's already there is harmless, so a second run
+#    only has to refresh the marketplace first and update the parts after.
+Say '[1/3] Installing the plugins...' Cyan
 $listed = (& claude plugin list 2>$null | Out-String)
-if ($listed -match 'neon-miami@claudechatmod') { & claude plugin uninstall neon-miami@claudechatmod 2>$null | Out-Null }
-if ($listed -match [regex]::Escape($Plugin)) {
-    & claude plugin marketplace update claudechatmod 2>$null | Out-Null
-    & claude plugin update $Plugin
-} else {
-    & claude plugin install shell-party --marketplace $Marketplace -y
+if ($listed -match "neon-miami@$Id") { & claude plugin uninstall "neon-miami@$Id" 2>$null | Out-Null }   # its name before 1.2.0
+$had = @('party-pack', 'shell-party', 'chai' | Where-Object { $listed -match "$_@$Id" })
+if ($had) { & claude plugin marketplace update $Id 2>$null | Out-Null }
+$pack = if ($env:SHELL_PARTY_NO_CHAI) { 'shell-party' } else { 'party-pack' }
+if ($had -notcontains $pack) {
+    & claude plugin install $pack --marketplace $Marketplace -y
+    if ($LASTEXITCODE -ne 0) {
+        Say 'The plugin install did not finish. See the message above, then run this again.' Red
+        return
+    }
 }
-if ($LASTEXITCODE -ne 0) {
-    Say 'The plugin install did not finish. See the message above, then run this again.' Red
-    return
-}
-# Chai, the status-line cat: on by default, and never a reason to stop the install.
-if ($env:SHELL_PARTY_NO_CHAI) {
-    Say 'Chai skipped: SHELL_PARTY_NO_CHAI is set.'
-} else {
-    if ($listed -match [regex]::Escape($Chai)) { & claude plugin update $Chai }
-    else { & claude plugin install chai --marketplace $Marketplace -y }
-    if ($LASTEXITCODE -ne 0) { Say 'Chai did not install; Shell Party is fine. Run this again later to add Chai.' Yellow }
+foreach ($name in $had) {
+    & claude plugin update "$name@$Id"
+    if ($LASTEXITCODE -ne 0) { Say "$name did not update. The version you have still works; run this again later." Yellow }
 }
 
 # 2. Claude Code's terminal colors.

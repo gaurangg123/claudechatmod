@@ -25,7 +25,7 @@ jobs:
       - run: node shell-party/dev/build-scene.mjs
       - name: Generated modules match the commit
         run: git diff --exit-code -- shell-party/hooks/
-      # The build itself fails a scene over its size budget; this checks every
+      # The build itself fails a scene over its size or layer budget; this checks every
       # wide and tall SVG is well-formed and keeps a gallery for reviewers.
       - name: Every scene is well-formed SVG
         run: |
@@ -59,6 +59,7 @@ jobs:
           node-version: 22
       - run: npm install -g @anthropic-ai/claude-code@${{ env.CLAUDE_CODE_VERSION }}
       - run: claude plugin validate ${{ matrix.plugin }}
+      - run: claude plugin validate party-pack
       - run: claude plugin test ${{ matrix.plugin }}
 
   install-posix:
@@ -85,11 +86,11 @@ jobs:
           bash -n install.sh
           bash install.sh
           grep -q '"custom:shell-party:shell-party"' "$CLAUDE_CONFIG_DIR/settings.json"
-          grep -q '"chai@claudechatmod": true' "$CLAUDE_CONFIG_DIR/settings.json"
+          for p in party-pack shell-party chai; do grep -q "\"$p@claudechatmod\": true" "$CLAUDE_CONFIG_DIR/settings.json"; done
           bash install.sh
           bash install.sh --uninstall
           grep -q '"theme": "dark"' "$CLAUDE_CONFIG_DIR/settings.json"
-          ! grep -q '"chai@claudechatmod": true' "$CLAUDE_CONFIG_DIR/settings.json"
+          if grep -q '@claudechatmod": true' "$CLAUDE_CONFIG_DIR/settings.json"; then echo 'a plugin was left behind'; exit 1; fi
       - name: iTerm2 profiles (against this commit's wallpapers)
         run: |
           export SHELL_PARTY_MARKETPLACE="$GITHUB_WORKSPACE" SHELL_PARTY_NO_CHAI=1
@@ -97,6 +98,7 @@ jobs:
           export SHELL_PARTY_RAW="file://$GITHUB_WORKSPACE"
           mkdir -p "$CLAUDE_CONFIG_DIR" "$SHELL_PARTY_ITERM_DIR"
           bash install.sh
+          if grep -q '"chai@claudechatmod": true' "$CLAUDE_CONFIG_DIR/settings.json"; then echo 'NO_CHAI installed Chai'; exit 1; fi
           python3 -m json.tool "$SHELL_PARTY_ITERM_DIR/DynamicProfiles/shell-party.json" > /dev/null
           grep -q '"Shell Party Light"' "$SHELL_PARTY_ITERM_DIR/DynamicProfiles/shell-party.json"
           test -s "$SHELL_PARTY_DATA_DIR/wallpaper.png" && test -s "$SHELL_PARTY_DATA_DIR/wallpaper-light.png"
@@ -133,9 +135,9 @@ jobs:
           .\install.ps1
           $cfg = Get-Content "$env:CLAUDE_CONFIG_DIR\settings.json" -Raw | ConvertFrom-Json
           if ($cfg.theme -ne 'custom:shell-party:shell-party') { exit 1 }
-          if ($cfg.enabledPlugins.'chai@claudechatmod' -ne $true) { 'Chai was not installed'; exit 1 }
+          foreach ($p in 'party-pack', 'shell-party', 'chai') { if ($cfg.enabledPlugins."$p@claudechatmod" -ne $true) { "$p was not installed"; exit 1 } }
           .\install.ps1
           .\install.ps1 -Uninstall
           $cfg = Get-Content "$env:CLAUDE_CONFIG_DIR\settings.json" -Raw | ConvertFrom-Json
           if ($cfg.theme -ne 'dark') { exit 1 }
-          if ($cfg.enabledPlugins.'chai@claudechatmod' -eq $true) { 'Chai was not removed'; exit 1 }
+          foreach ($p in 'party-pack', 'shell-party', 'chai') { if ($cfg.enabledPlugins."$p@claudechatmod" -eq $true) { "$p was not removed"; exit 1 } }

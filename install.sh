@@ -5,8 +5,9 @@
 #   Uninstall:          curl -fsSL https://raw.githubusercontent.com/gaurangg123/claudechatmod/main/install.sh | bash -s -- --uninstall
 #
 # What it changes, and nothing else:
-#   1. Installs (or updates) the shell-party plugin, and Chai the status-line cat,
-#      for your Claude Code user. Set SHELL_PARTY_NO_CHAI=1 to leave Chai out.
+#   1. Installs (or updates) the party-pack bundle for your Claude Code user: the
+#      shell-party theme and Chai, the status-line cat. Set SHELL_PARTY_NO_CHAI=1
+#      to install the theme alone.
 #   2. Sets "theme" in Claude Code's settings.json, keeping every other key.
 #   3. If iTerm2 is installed (macOS), adds a separate dynamic-profile file with
 #      two profiles, "Shell Party" and "Shell Party Light", each with a wallpaper
@@ -16,8 +17,7 @@
 set -euo pipefail
 
 REPO="gaurangg123/claudechatmod"
-PLUGIN="shell-party@claudechatmod"
-CHAI="chai@claudechatmod"
+ID="claudechatmod"
 # Where the plugins come from; a local path works too (for testing and forks).
 MARKETPLACE="${SHELL_PARTY_MARKETPLACE:-$REPO}"
 THEME="custom:shell-party:shell-party"
@@ -136,9 +136,11 @@ if ! command -v claude >/dev/null 2>&1; then
 fi
 
 if [ "${1:-}" = "--uninstall" ]; then
-  say '\033[36mRemoving the plugin...\033[0m'
-  claude plugin uninstall "$PLUGIN" >/dev/null 2>&1 || true
-  claude plugin uninstall "$CHAI" >/dev/null 2>&1 || true
+  say '\033[36mRemoving the plugins...\033[0m'
+  # the bundle first: it depends on the other two
+  for name in party-pack shell-party chai; do
+    claude plugin uninstall "$name@$ID" >/dev/null 2>&1 || true
+  done
   set_theme "" || say "Could not update $SETTINGS; pick another theme with /theme."
   rm -f "$ITERM_PROFILES"
   rm -rf "$DATA_DIR"
@@ -156,27 +158,25 @@ fi
 mkdir -p "$CONFIG_DIR"
 backup_once
 
-# 1. The plugin: update it when it's there, install it when it isn't, and take
-#    out the old Neon Miami plugin it replaces.
-say '\033[36m[1/3] Installing the plugin...\033[0m'
+# 1. The bundle. A second run refreshes the marketplace first and updates the parts after.
+say '\033[36m[1/3] Installing the plugins...\033[0m'
 listed="$(claude plugin list 2>/dev/null || true)"
-case "$listed" in *neon-miami@claudechatmod*) claude plugin uninstall neon-miami@claudechatmod >/dev/null 2>&1 || true ;; esac
-case "$listed" in
-  *"$PLUGIN"*)
-    claude plugin marketplace update claudechatmod >/dev/null 2>&1 || true
-    claude plugin update "$PLUGIN" ;;
-  *)
-    claude plugin install shell-party --marketplace "$MARKETPLACE" -y ;;
-esac
-# Chai, the status-line cat: on by default, and never a reason to stop the install.
-if [ -n "${SHELL_PARTY_NO_CHAI:-}" ]; then
-  say "Chai skipped: SHELL_PARTY_NO_CHAI is set."
-else
-  case "$listed" in
-    *"$CHAI"*) claude plugin update "$CHAI" || say "Chai did not update; Shell Party is fine." ;;
-    *) claude plugin install chai --marketplace "$MARKETPLACE" -y || say "Chai did not install; Shell Party is fine. Run this again later to add Chai." ;;
-  esac
+has() { case "$listed" in *"$1@$ID"*) return 0 ;; *) return 1 ;; esac; }
+if has neon-miami; then claude plugin uninstall "neon-miami@$ID" >/dev/null 2>&1 || true; fi   # its name before 1.2.0
+if has shell-party || has chai; then claude plugin marketplace update "$ID" >/dev/null 2>&1 || true; fi
+pack=party-pack
+[ -n "${SHELL_PARTY_NO_CHAI:-}" ] && pack=shell-party
+if ! has "$pack"; then
+  claude plugin install "$pack" --marketplace "$MARKETPLACE" -y || {
+    say 'The plugin install did not finish. See the message above, then run this again.'
+    exit 1
+  }
 fi
+for name in party-pack shell-party chai; do
+  if has "$name"; then
+    claude plugin update "$name@$ID" || say "$name did not update. The version you have still works; run this again later."
+  fi
+done
 
 # 2. Claude Code's terminal colors.
 say '\033[36m[2/3] Turning on the Shell Party colors...\033[0m'
