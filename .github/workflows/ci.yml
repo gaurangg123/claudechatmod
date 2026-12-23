@@ -64,7 +64,6 @@ jobs:
 
   install-posix:
     name: Installer (${{ matrix.os }})
-    needs: plugin
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +106,6 @@ jobs:
 
   install-windows:
     name: Installer (windows, PowerShell ${{ matrix.shell }})
-    needs: plugin
     strategy:
       fail-fast: false
       matrix:
